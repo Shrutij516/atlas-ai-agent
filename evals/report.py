@@ -409,6 +409,32 @@ def render(R: dict, risk, hitl) -> str:
         for r in risk["dates"]["rows"]:
             if not r["correct"]:
                 a(f"- **{r['id']}** `{r['input']}`: expected {r['expected']}, got {r['got']} (error: {r['error']}). {r['note'] or ''}")
+        before_path = common.RESULTS_DIR / "risk_and_dates_before_fix.json"
+        if before_path.exists():
+            b = json.loads(before_path.read_text())
+            bs, bd = b["risk"]["summary"], b["dates"]["summary"]
+            a("\n### Documented fix: R3 city normalization (before / after)\n")
+            a("The first run (`evals/results/risk_and_dates_before_fix.json`, repo commit `6245446`) failed case **r04** (`Lisbon, Portugal` vs an existing `Lisbon` trip): R3 compared "
+              "city strings by exact casefold, so the overlap was missed. `backend/risk.py` now compares a normalized key (casefold, whitespace collapsed, anything after the first comma dropped) "
+              "and `backend/tests/test_risk.py` covers it. The test set and cases were **not** changed between runs; only the code under test was. Because the fix was made after seeing "
+              "this failure, the 'after' numbers are not a blind measurement of R3. Known trade-off: `Paris, FR` and `Paris, TX` now compare equal (an extra warning, not a missed one); "
+              "no case in this set exercises that.\n")
+            rows = []
+            for k in ["R1", "R2", "R3", "R4"]:
+                rows.append([k, f"{f1(bs['per_rule'][k]['precision'])} / {f1(bs['per_rule'][k]['recall'])}", f"{f1(rs['per_rule'][k]['precision'])} / {f1(rs['per_rule'][k]['recall'])}"])
+            rows.append(["overall (rule instances)", f"TP {bs['overall_rule_level']['tp']} FP {bs['overall_rule_level']['fp']} FN {bs['overall_rule_level']['fn']}  "
+                         f"{f1(bs['overall_rule_level']['precision'])} / {f1(bs['overall_rule_level']['recall'])}",
+                         f"TP {rs['overall_rule_level']['tp']} FP {rs['overall_rule_level']['fp']} FN {rs['overall_rule_level']['fn']}  "
+                         f"{f1(rs['overall_rule_level']['precision'])} / {f1(rs['overall_rule_level']['recall'])}"])
+            rows.append(["risky flagged at all", bs["risky_flagged_at_all"], rs["risky_flagged_at_all"]])
+            rows.append(["clean falsely flagged", bs["clean_false_positives"], rs["clean_false_positives"]])
+            rows.append(["exact rule-set match", bs["case_level_exact_rule_set"], rs["case_level_exact_rule_set"]])
+            rows.append(["`_normalize_date` correct", f"{bd['correct']}/{bd['n']}", f"{ds['correct']}/{ds['n']}"])
+            a(table(["Metric (precision / recall)", "Before fix", "After fix"], rows) + "\n")
+            a("**d15 (`Feb 29`, no year) is unchanged and still counted as a miss.** Its rejection is now documented as intentional behavior in the README and pinned by "
+              "`backend/tests/test_dates.py`, but the eval's original expectation (resolve to the next leap year) was not edited to make the score look better. "
+              "Mechanism, for the record: `_normalize_date` parses with two default years (1904, 1905) to detect a missing year; dateutil raises on the non-leap default, so the input "
+              "is rejected before the leap-year roll-forward in `_with_year` can run. That branch is therefore unreachable for this input.\n")
         a("")
     else:
         a("_Not run yet._\n")

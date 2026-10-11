@@ -163,6 +163,12 @@ POST /chat/stream                                    POST /approve
 
 **Note:** while a proposal is pending on a given `conversation_id`, sending another chat message on that same conversation is blocked (the backend re-surfaces the same pending card) rather than silently abandoning the paused proposal — resolve it first via approve/edit/reject.
 
+### Date handling
+
+`propose_itinerary_item` normalizes dates to ISO `YYYY-MM-DD` (`tools._normalize_date`) before the risk check. A year-less date such as `May 5` resolves to its next upcoming occurrence. **A year-less `Feb 29` is intentionally rejected** with an error asking for an explicit year (`Feb 29, 2028` is accepted): which leap year was meant is ambiguous, so the agent is made to ask instead of guessing. This behavior is pinned by `backend/tests/test_dates.py`.
+
+City names are compared for the overlap rule after normalization (case-insensitive, with anything after the first comma dropped), so `Lisbon, Portugal` overlaps an existing `Lisbon` trip. Trade-off: same-name cities in different countries or states (`Paris, FR` vs `Paris, TX`) are also treated as the same city, which can only cause an extra warning, never a missed one. Unit tests: `cd backend && python -m unittest discover -s tests`.
+
 ---
 
 ## Prerequisites
@@ -375,15 +381,15 @@ Try: *"What's the weather in San Francisco this week?"* — you should see a sta
 
 ## Evaluation
 
-`evals/` is a reproducible evaluation harness. It changes no application code: it runs the real supervisor node, graph, risk rules and HTTP API against throwaway SQLite databases, with retry/backoff for Groq rate limits (every retry is logged). Definitions, n, how each number is computed, raw per-run records and known limitations are in **[evals/RESULTS.md](evals/RESULTS.md)** and `evals/results/`.
+`evals/` is a reproducible evaluation harness. The harness itself changes no application code (the one fix it prompted, to the R3 city comparison in `risk.py`, is documented as a before/after in section 3 of RESULTS.md): it runs the real supervisor node, graph, risk rules and HTTP API against throwaway SQLite databases, with retry/backoff for Groq rate limits (every retry is logged). Definitions, n, how each number is computed, raw per-run records and known limitations are in **[evals/RESULTS.md](evals/RESULTS.md)** and `evals/results/`.
 
 **Status: partial.** The free Groq tier caps this model at 200K tokens/day (8K/minute) and NewsAPI at 100 calls/day, and the full suite needs roughly 1M+ tokens, so the evals are resumable and run in priority order. Measured so far (model `openai/gpt-oss-120b`, all test sets author-written):
 
 | Eval | Result | n |
 |---|---|---|
 | Supervisor routing, exact route-set match | 120/120 (95% CI 96.9-100%) | 40 queries x 3 runs (only 9 marked hard) |
-| Risk rules (`risk.py`) | 14/15 risky flagged, 0/15 clean flagged; recall 1.00 for R1/R2/R4, 0.80 for R3 (a duplicate trip with a variant city spelling is missed) | 30 proposals |
-| `_normalize_date` | 19/20 correct (`"Feb 29"` with no year is rejected instead of resolving to the next leap year) | 20 strings |
+| Risk rules (`risk.py`) | **After the R3 fix: 15/15 risky flagged, 0/15 clean flagged, precision and recall 1.00 for every rule** (16 rule instances). Before the fix: 14/15 flagged, R3 recall 0.80 (a duplicate trip with a variant city spelling was missed). The fix was made after seeing this result, so the set is no longer a blind test of R3 | 30 proposals |
+| `_normalize_date` | 19/20 correct, unchanged. The one miss, year-less `"Feb 29"`, is a documented intentional rejection (see Date handling) and is still scored as a miss against the original expectation | 20 strings |
 | Human-in-the-loop integrity, real API + SQLite audit | 20/20 passed, 0 orphan item rows, every decision and edit matched | 8 approve / 6 edit / 6 reject |
 | Original single agent vs multi-agent, weather+news queries | single agent covered every part 3/3, multi-agent 3/4; single agent was faster and used fewer tokens. **Inconclusive at this n**, and not evidence the multi-agent graph is better | 3-4 runs each |
 | Parallel fan-out vs sequential latency | **not run yet** (quota); no number is claimed | 0/70 |

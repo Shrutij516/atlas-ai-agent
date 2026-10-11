@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-10-11T18:03:12-0400",
- "repo_commit": "c666f55",
+ "generated_at": "2026-10-11T18:59:05-0400",
+ "repo_commit": "6245446",
  "baseline_commit": "3873cb1",
  "model": "openai/gpt-oss-120b",
  "routing": {
@@ -199,11 +199,11 @@
      "recall": 1.0
     },
     "R3": {
-     "tp": 4,
+     "tp": 5,
      "fp": 0,
-     "fn": 1,
+     "fn": 0,
      "precision": 1.0,
-     "recall": 0.8
+     "recall": 1.0
     },
     "R4": {
      "tp": 4,
@@ -214,19 +214,17 @@
     }
    },
    "overall_rule_level": {
-    "tp": 15,
+    "tp": 16,
     "fp": 0,
-    "fn": 1,
+    "fn": 0,
     "precision": 1.0,
-    "recall": 0.9375
+    "recall": 1.0
    },
-   "case_level_exact_rule_set": "29/30",
-   "level_accuracy": "29/30",
-   "risky_flagged_at_all": "14/15",
+   "case_level_exact_rule_set": "30/30",
+   "level_accuracy": "30/30",
+   "risky_flagged_at_all": "15/15",
    "clean_false_positives": "0/15",
-   "failures": [
-    "r04"
-   ]
+   "failures": []
   },
   "dates": {
    "n": 20,

@@ -1,6 +1,6 @@
 # Atlas evaluation results
 
-Generated 2026-10-11T18:03:12-0400 · repo commit `c666f55` · baseline commit `3873cb1` · model `openai/gpt-oss-120b` (Groq free tier).
+Generated 2026-10-11T18:59:05-0400 · repo commit `6245446` · baseline commit `3873cb1` · model `openai/gpt-oss-120b` (Groq free tier).
 
 Every number below is computed by `evals/report.py` from the raw per-run records in `evals/results/*.jsonl` (one line per run, including failures). Nothing is rounded up; proportions show exact k/n and a 95% Wilson interval; failed runs count against the system and are never dropped. The only runs removed from the data are ones invalidated by a defect in the harness itself; they are kept in a separate file and listed under "Data-quality events" below.
 
@@ -60,18 +60,36 @@ _None._
 |---|---|---|---|---|---|
 | R1 | 4 | 0 | 0 | 1.00 | 1.00 |
 | R2 | 3 | 0 | 0 | 1.00 | 1.00 |
-| R3 | 4 | 0 | 1 | 1.00 | 0.80 |
+| R3 | 5 | 0 | 0 | 1.00 | 1.00 |
 | R4 | 4 | 0 | 0 | 1.00 | 1.00 |
-| overall (rule instances) | 15 | 0 | 1 | 1.00 | 0.94 |
+| overall (rule instances) | 16 | 0 | 0 | 1.00 | 1.00 |
 
-- Risky proposals flagged at all: 14/15; clean proposals falsely flagged: 0/15
-- Exact rule-set match: 29/30; risk level correct: 29/30; failing cases: ['r04']
+- Risky proposals flagged at all: 15/15; clean proposals falsely flagged: 0/15
+- Exact rule-set match: 30/30; risk level correct: 30/30; failing cases: []
 
-- **r04** FAILED: expected ['R3'], fired [] (same destination under a different spelling ('Lisbon, Portugal' vs 'Lisbon'); the rule compares exact normalized strings so this is a likely miss).
 
 **`_normalize_date`** on 20 strings: **19/20 = 95.0% correct** (17/18 excluding 2 cases flagged ambiguous in the test set). Failing: ['d15'].
 
 - **d15** `Feb 29`: expected {'iso': '2028-02-29'}, got None (error: start_date "Feb 29" could not be parsed as a date. Use a format like "2026-05-05" or "May 5, 2026".). year-less leap day should resolve to the next leap year (the code has leap handling in _with_year)
+
+### Documented fix: R3 city normalization (before / after)
+
+The first run (`evals/results/risk_and_dates_before_fix.json`, repo commit `6245446`) failed case **r04** (`Lisbon, Portugal` vs an existing `Lisbon` trip): R3 compared city strings by exact casefold, so the overlap was missed. `backend/risk.py` now compares a normalized key (casefold, whitespace collapsed, anything after the first comma dropped) and `backend/tests/test_risk.py` covers it. The test set and cases were **not** changed between runs; only the code under test was. Because the fix was made after seeing this failure, the 'after' numbers are not a blind measurement of R3. Known trade-off: `Paris, FR` and `Paris, TX` now compare equal (an extra warning, not a missed one); no case in this set exercises that.
+
+| Metric (precision / recall) | Before fix | After fix |
+|---|---|---|
+| R1 | 1.00 / 1.00 | 1.00 / 1.00 |
+| R2 | 1.00 / 1.00 | 1.00 / 1.00 |
+| R3 | 1.00 / 0.80 | 1.00 / 1.00 |
+| R4 | 1.00 / 1.00 | 1.00 / 1.00 |
+| overall (rule instances) | TP 15 FP 0 FN 1  1.00 / 0.94 | TP 16 FP 0 FN 0  1.00 / 1.00 |
+| risky flagged at all | 14/15 | 15/15 |
+| clean falsely flagged | 0/15 | 0/15 |
+| exact rule-set match | 29/30 | 30/30 |
+| `_normalize_date` correct | 19/20 | 19/20 |
+
+**d15 (`Feb 29`, no year) is unchanged and still counted as a miss.** Its rejection is now documented as intentional behavior in the README and pinned by `backend/tests/test_dates.py`, but the eval's original expectation (resolve to the next leap year) was not edited to make the score look better. Mechanism, for the record: `_normalize_date` parses with two default years (1904, 1905) to detect a missing year; dateutil raises on the non-leap default, so the input is rejected before the leap-year roll-forward in `_with_year` can run. That branch is therefore unreachable for this input.
+
 
 ## 4. Human-in-the-loop integrity (real API, 20 proposals)
 

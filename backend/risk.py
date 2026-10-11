@@ -11,6 +11,18 @@ def _parse_iso_date(value: str) -> date:
     return datetime.strptime(value, "%Y-%m-%d").date()
 
 
+def _normalize_city(city: str) -> str:
+    """Comparison key for city names: casefolded, whitespace-collapsed, and with
+    any country/state qualifier after the first comma dropped, so
+    "Lisbon, Portugal" and "lisbon" compare equal.
+
+    Trade-off: distinct same-name cities ("Paris, FR" vs "Paris, TX") also
+    compare equal; for an overlap *warning* a false positive is the safer error.
+    """
+    head = city.split(",", 1)[0]
+    return " ".join(head.split()).casefold()
+
+
 def assess_itinerary_risk(city: str, start_date: str, end_date: str) -> dict:
     """Deterministic, rule-based risk assessment for a proposed itinerary item.
 
@@ -51,8 +63,9 @@ def assess_itinerary_risk(city: str, start_date: str, end_date: str) -> dict:
         )
         severities.append("medium")
 
+    city_key = _normalize_city(city)
     for item in list_itinerary_items():
-        if item["city"].strip().lower() != city.strip().lower():
+        if _normalize_city(item["city"]) != city_key:
             continue
         try:
             existing_start = _parse_iso_date(item["start_date"])

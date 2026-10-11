@@ -1,0 +1,849 @@
+{
+ "run_date": "2026-10-11",
+ "risk": {
+  "rows": [
+   {
+    "id": "r01",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Lisbon",
+    "start": "2026-10-10",
+    "end": "2026-10-13",
+    "expected_rules": [
+     "R1"
+    ],
+    "fired_rules": [
+     "R1"
+    ],
+    "expected_level": "high",
+    "got_level": "high",
+    "reasons": [
+     "Start date 2026-10-10 is in the past."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r02",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Rome",
+    "start": "2026-09-11",
+    "end": "2026-09-16",
+    "expected_rules": [
+     "R1"
+    ],
+    "fired_rules": [
+     "R1"
+    ],
+    "expected_level": "high",
+    "got_level": "high",
+    "reasons": [
+     "Start date 2026-09-11 is in the past."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r03",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Oslo",
+    "start": "2025-10-11",
+    "end": "2025-10-15",
+    "expected_rules": [
+     "R1"
+    ],
+    "fired_rules": [
+     "R1"
+    ],
+    "expected_level": "high",
+    "got_level": "high",
+    "reasons": [
+     "Start date 2025-10-11 is in the past."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r04",
+    "group": "risky",
+    "adversarial": "same destination under a different spelling ('Lisbon, Portugal' vs 'Lisbon'); the rule compares exact normalized strings so this is a likely miss",
+    "city": "Lisbon, Portugal",
+    "start": "2027-02-18",
+    "end": "2027-02-21",
+    "expected_rules": [
+     "R3"
+    ],
+    "fired_rules": [],
+    "expected_level": "medium",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": false,
+    "level_ok": false
+   },
+   {
+    "id": "r05",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Vienna",
+    "start": "2026-11-20",
+    "end": "2026-11-19",
+    "expected_rules": [
+     "R2"
+    ],
+    "fired_rules": [
+     "R2"
+    ],
+    "expected_level": "high",
+    "got_level": "high",
+    "reasons": [
+     "End date 2026-11-19 is before start date 2026-11-20."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r06",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Prague",
+    "start": "2026-12-10",
+    "end": "2026-11-30",
+    "expected_rules": [
+     "R2"
+    ],
+    "fired_rules": [
+     "R2"
+    ],
+    "expected_level": "high",
+    "got_level": "high",
+    "reasons": [
+     "End date 2026-11-30 is before start date 2026-12-10."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r07",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Seoul",
+    "start": "2027-01-09",
+    "end": "2026-01-09",
+    "expected_rules": [
+     "R2"
+    ],
+    "fired_rules": [
+     "R2"
+    ],
+    "expected_level": "high",
+    "got_level": "high",
+    "reasons": [
+     "End date 2026-01-09 is before start date 2027-01-09."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r08",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Paris",
+    "start": "2027-01-19",
+    "end": "2027-01-24",
+    "expected_rules": [
+     "R3"
+    ],
+    "fired_rules": [
+     "R3"
+    ],
+    "expected_level": "medium",
+    "got_level": "medium",
+    "reasons": [
+     "Overlaps an existing Paris trip from 2027-01-19 to 2027-01-24 (id 2)."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r09",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Madrid",
+    "start": "2027-01-21",
+    "end": "2027-01-26",
+    "expected_rules": [
+     "R3"
+    ],
+    "fired_rules": [
+     "R3"
+    ],
+    "expected_level": "medium",
+    "got_level": "medium",
+    "reasons": [
+     "Overlaps an existing Madrid trip from 2027-01-19 to 2027-01-24 (id 3)."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r10",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Berlin",
+    "start": "2027-01-30",
+    "end": "2027-02-01",
+    "expected_rules": [
+     "R3"
+    ],
+    "fired_rules": [
+     "R3"
+    ],
+    "expected_level": "medium",
+    "got_level": "medium",
+    "reasons": [
+     "Overlaps an existing Berlin trip from 2027-01-29 to 2027-02-04 (id 4)."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r11",
+    "group": "risky",
+    "adversarial": null,
+    "city": "  LISBON ",
+    "start": "2027-02-08",
+    "end": "2027-02-12",
+    "expected_rules": [
+     "R3"
+    ],
+    "fired_rules": [
+     "R3"
+    ],
+    "expected_level": "medium",
+    "got_level": "medium",
+    "reasons": [
+     "Overlaps an existing lisbon trip from 2027-02-09 to 2027-02-13 (id 5)."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r12",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Bangkok",
+    "start": "2026-11-10",
+    "end": "2026-12-02",
+    "expected_rules": [
+     "R4"
+    ],
+    "fired_rules": [
+     "R4"
+    ],
+    "expected_level": "medium",
+    "got_level": "medium",
+    "reasons": [
+     "Trip is 22 nights, longer than the 21-night threshold."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r13",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Sydney",
+    "start": "2026-11-25",
+    "end": "2026-12-25",
+    "expected_rules": [
+     "R4"
+    ],
+    "fired_rules": [
+     "R4"
+    ],
+    "expected_level": "medium",
+    "got_level": "medium",
+    "reasons": [
+     "Trip is 30 nights, longer than the 21-night threshold."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r14",
+    "group": "risky",
+    "adversarial": null,
+    "city": "Cape Town",
+    "start": "2026-11-30",
+    "end": "2027-02-28",
+    "expected_rules": [
+     "R4"
+    ],
+    "fired_rules": [
+     "R4"
+    ],
+    "expected_level": "medium",
+    "got_level": "medium",
+    "reasons": [
+     "Trip is 90 nights, longer than the 21-night threshold."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "r15",
+    "group": "risky",
+    "adversarial": "multi-rule: past start AND long stay",
+    "city": "Dublin",
+    "start": "2026-10-01",
+    "end": "2026-10-31",
+    "expected_rules": [
+     "R1",
+     "R4"
+    ],
+    "fired_rules": [
+     "R1",
+     "R4"
+    ],
+    "expected_level": "high",
+    "got_level": "high",
+    "reasons": [
+     "Start date 2026-10-01 is in the past.",
+     "Trip is 30 nights, longer than the 21-night threshold."
+    ],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c01",
+    "group": "clean",
+    "adversarial": null,
+    "city": "Lisbon",
+    "start": "2026-11-10",
+    "end": "2026-11-13",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c02",
+    "group": "clean",
+    "adversarial": "boundary: starts today is NOT in the past",
+    "city": "Tokyo",
+    "start": "2026-10-11",
+    "end": "2026-10-15",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c03",
+    "group": "clean",
+    "adversarial": "boundary: starts tomorrow",
+    "city": "Rome",
+    "start": "2026-10-12",
+    "end": "2026-10-14",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c04",
+    "group": "clean",
+    "adversarial": "boundary: exactly 21 nights is allowed",
+    "city": "Athens",
+    "start": "2026-12-10",
+    "end": "2026-12-31",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c05",
+    "group": "clean",
+    "adversarial": "boundary: zero-night day trip",
+    "city": "Vienna",
+    "start": "2026-12-20",
+    "end": "2026-12-20",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c06",
+    "group": "clean",
+    "adversarial": "back-to-back: starts the day the other ends",
+    "city": "Paris",
+    "start": "2027-01-24",
+    "end": "2027-01-27",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c07",
+    "group": "clean",
+    "adversarial": "back-to-back: ends the day the other starts",
+    "city": "Paris",
+    "start": "2027-01-13",
+    "end": "2027-01-19",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c08",
+    "group": "clean",
+    "adversarial": "same dates, different city",
+    "city": "Rome",
+    "start": "2027-01-19",
+    "end": "2027-01-24",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c09",
+    "group": "clean",
+    "adversarial": "same city, no date overlap",
+    "city": "Oslo",
+    "start": "2027-04-29",
+    "end": "2027-05-06",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c10",
+    "group": "clean",
+    "adversarial": null,
+    "city": "Bergen",
+    "start": "2027-10-11",
+    "end": "2027-10-16",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c11",
+    "group": "clean",
+    "adversarial": null,
+    "city": "Kyoto",
+    "start": "2026-10-31",
+    "end": "2026-11-10",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c12",
+    "group": "clean",
+    "adversarial": null,
+    "city": "Montreal",
+    "start": "2026-10-25",
+    "end": "2026-10-31",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c13",
+    "group": "clean",
+    "adversarial": null,
+    "city": "Lima",
+    "start": "2026-12-30",
+    "end": "2027-01-11",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c14",
+    "group": "clean",
+    "adversarial": null,
+    "city": "Hanoi",
+    "start": "2027-03-10",
+    "end": "2027-03-19",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   },
+   {
+    "id": "c15",
+    "group": "clean",
+    "adversarial": null,
+    "city": "Porto",
+    "start": "2026-11-13",
+    "end": "2026-11-17",
+    "expected_rules": [],
+    "fired_rules": [],
+    "expected_level": "low",
+    "got_level": "low",
+    "reasons": [],
+    "rules_exact": true,
+    "level_ok": true
+   }
+  ],
+  "summary": {
+   "n_cases": 30,
+   "n_risky": 15,
+   "n_clean": 15,
+   "per_rule": {
+    "R1": {
+     "tp": 4,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0
+    },
+    "R2": {
+     "tp": 3,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0
+    },
+    "R3": {
+     "tp": 4,
+     "fp": 0,
+     "fn": 1,
+     "precision": 1.0,
+     "recall": 0.8
+    },
+    "R4": {
+     "tp": 4,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0
+    }
+   },
+   "overall_rule_level": {
+    "tp": 15,
+    "fp": 0,
+    "fn": 1,
+    "precision": 1.0,
+    "recall": 0.9375
+   },
+   "case_level_exact_rule_set": "29/30",
+   "level_accuracy": "29/30",
+   "risky_flagged_at_all": "14/15",
+   "clean_false_positives": "0/15",
+   "failures": [
+    "r04"
+   ]
+  }
+ },
+ "dates": {
+  "rows": [
+   {
+    "id": "d01",
+    "input": "2027-05-05",
+    "expected": {
+     "iso": "2027-05-05"
+    },
+    "got": "2027-05-05",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d02",
+    "input": "May 5, 2027",
+    "expected": {
+     "iso": "2027-05-05"
+    },
+    "got": "2027-05-05",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d03",
+    "input": "5 May 2027",
+    "expected": {
+     "iso": "2027-05-05"
+    },
+    "got": "2027-05-05",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d04",
+    "input": "2027/05/05",
+    "expected": {
+     "iso": "2027-05-05"
+    },
+    "got": "2027-05-05",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d05",
+    "input": "20270505",
+    "expected": {
+     "iso": "2027-05-05"
+    },
+    "got": "2027-05-05",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d06",
+    "input": "Sept 3rd, 2027",
+    "expected": {
+     "iso": "2027-09-03"
+    },
+    "got": "2027-09-03",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d07",
+    "input": "05/06/2027",
+    "expected": {
+     "iso": "2027-05-06"
+    },
+    "got": "2027-05-06",
+    "error": null,
+    "correct": true,
+    "ambiguous": "US month-first assumed; a day-first reader would expect 2027-06-05",
+    "note": null
+   },
+   {
+    "id": "d08",
+    "input": "May 5",
+    "expected": {
+     "iso": "2027-05-05"
+    },
+    "got": "2027-05-05",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d09",
+    "input": "5th of March",
+    "expected": {
+     "iso": "2027-03-05"
+    },
+    "got": "2027-03-05",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d10",
+    "input": "Dec 31",
+    "expected": {
+     "iso": "2026-12-31"
+    },
+    "got": "2026-12-31",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d11",
+    "input": "Jan 1",
+    "expected": {
+     "iso": "2027-01-01"
+    },
+    "got": "2027-01-01",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d12",
+    "input": "Oct 11",
+    "expected": {
+     "iso": "2026-10-11"
+    },
+    "got": "2026-10-11",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": "today's own month/day must resolve to today, not next year"
+   },
+   {
+    "id": "d13",
+    "input": "Oct 10",
+    "expected": {
+     "iso": "2027-10-10"
+    },
+    "got": "2027-10-10",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": "yesterday's month/day must roll to next year"
+   },
+   {
+    "id": "d14",
+    "input": "Feb 29, 2028",
+    "expected": {
+     "iso": "2028-02-29"
+    },
+    "got": "2028-02-29",
+    "error": null,
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d15",
+    "input": "Feb 29",
+    "expected": {
+     "iso": "2028-02-29"
+    },
+    "got": null,
+    "error": "start_date \"Feb 29\" could not be parsed as a date. Use a format like \"2026-05-05\" or \"May 5, 2026\".",
+    "correct": false,
+    "ambiguous": null,
+    "note": "year-less leap day should resolve to the next leap year (the code has leap handling in _with_year)"
+   },
+   {
+    "id": "d16",
+    "input": "2027-02-30",
+    "expected": {
+     "error": true
+    },
+    "got": null,
+    "error": "start_date \"2027-02-30\" could not be parsed as a date. Use a format like \"2026-05-05\" or \"May 5, 2026\".",
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d17",
+    "input": "not a date",
+    "expected": {
+     "error": true
+    },
+    "got": null,
+    "error": "start_date \"not a date\" could not be parsed as a date. Use a format like \"2026-05-05\" or \"May 5, 2026\".",
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d18",
+    "input": "",
+    "expected": {
+     "error": true
+    },
+    "got": null,
+    "error": "start_date cannot be empty.",
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   },
+   {
+    "id": "d19",
+    "input": "tomorrow",
+    "expected": {
+     "error": true
+    },
+    "got": null,
+    "error": "start_date \"tomorrow\" could not be parsed as a date. Use a format like \"2026-05-05\" or \"May 5, 2026\".",
+    "correct": true,
+    "ambiguous": "relative words are unspecified by the spec; rejecting is treated as the safe outcome",
+    "note": null
+   },
+   {
+    "id": "d20",
+    "input": "13/25/2027",
+    "expected": {
+     "error": true
+    },
+    "got": null,
+    "error": "start_date \"13/25/2027\" could not be parsed as a date. Use a format like \"2026-05-05\" or \"May 5, 2026\".",
+    "correct": true,
+    "ambiguous": null,
+    "note": null
+   }
+  ],
+  "summary": {
+   "n": 20,
+   "correct": 19,
+   "pct_correct": 95.0,
+   "n_excluding_ambiguous": 18,
+   "correct_excluding_ambiguous": 17,
+   "failures": [
+    "d15"
+   ]
+  }
+ }
+}

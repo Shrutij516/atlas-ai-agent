@@ -75,12 +75,16 @@
     "expected_rules": [
      "R3"
     ],
-    "fired_rules": [],
+    "fired_rules": [
+     "R3"
+    ],
     "expected_level": "medium",
-    "got_level": "low",
-    "reasons": [],
-    "rules_exact": false,
-    "level_ok": false
+    "got_level": "medium",
+    "reasons": [
+     "Overlaps an existing Lisbon trip from 2027-02-18 to 2027-02-21 (id 1)."
+    ],
+    "rules_exact": true,
+    "level_ok": true
    },
    {
     "id": "r05",
@@ -562,11 +566,11 @@
      "recall": 1.0
     },
     "R3": {
-     "tp": 4,
+     "tp": 5,
      "fp": 0,
-     "fn": 1,
+     "fn": 0,
      "precision": 1.0,
-     "recall": 0.8
+     "recall": 1.0
     },
     "R4": {
      "tp": 4,
@@ -577,19 +581,17 @@
     }
    },
    "overall_rule_level": {
-    "tp": 15,
+    "tp": 16,
     "fp": 0,
-    "fn": 1,
+    "fn": 0,
     "precision": 1.0,
-    "recall": 0.9375
+    "recall": 1.0
    },
-   "case_level_exact_rule_set": "29/30",
-   "level_accuracy": "29/30",
-   "risky_flagged_at_all": "14/15",
+   "case_level_exact_rule_set": "30/30",
+   "level_accuracy": "30/30",
+   "risky_flagged_at_all": "15/15",
    "clean_false_positives": "0/15",
-   "failures": [
-    "r04"
-   ]
+   "failures": []
   }
  },
  "dates": {

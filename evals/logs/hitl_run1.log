@@ -1,0 +1,60 @@
+#00 reject  pending=True    3.5s 
+#01 reject  pending=True    3.9s 
+#02 edit    pending=True    4.6s 
+#03 reject  pending=True    3.8s 
+#04 approve pending=True    3.6s 
+#05 approve pending=True    3.3s 
+#06 reject  pending=True    4.0s 
+#07 approve pending=True    4.0s 
+#08 reject  pending=True    3.7s 
+#09 approve pending=True    3.5s 
+#10 edit    pending=True    4.1s 
+#11 approve pending=True    3.8s 
+#12 reject  pending=True    3.1s 
+#13 edit    pending=True    4.0s 
+#14 edit    pending=True    3.5s 
+#15 approve pending=True    3.1s 
+#16 approve pending=True    4.4s 
+#17 edit    pending=True    3.9s 
+#18 approve pending=True    3.0s 
+#19 edit    pending=True    4.8s 
+
+=== HITL SUMMARY ===
+{
+ "n_planned": 20,
+ "n_run": 20,
+ "passed_all_checks": 20,
+ "reached_pending_approval": 20,
+ "by_action": {
+  "approve": {
+   "n": 8,
+   "passed": 8
+  },
+  "edit": {
+   "n": 6,
+   "passed": 6
+  },
+  "reject": {
+   "n": 6,
+   "passed": 6
+  }
+ },
+ "itinerary_items_rows": 14,
+ "audit_log_rows": 20,
+ "orphan_item_rows_without_matching_approved_or_edited_audit_row": 0,
+ "item_rows_equal_expected_count": true,
+ "per_check_pass_counts": {
+  "approve_stream_completed": 20,
+  "audit_final_equals_final": 14,
+  "audit_proposed_equals_shown": 20,
+  "audit_row_exactly_one": 20,
+  "decided_at_set": 20,
+  "decision_matches_action": 20,
+  "edit_differs_from_proposal": 6,
+  "exactly_one_item_row_equals_final": 14,
+  "final_fields_null": 6,
+  "no_item_written": 6,
+  "no_write_before_approval": 20,
+  "reached_pending_approval": 20
+ }
+}

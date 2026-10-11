@@ -1,0 +1,124 @@
+/Users/shruti/Desktop/NEW PROJECTS/inmarket-ai-builder/backend/.venv/lib/python3.11/site-packages/langgraph/checkpoint/base/__init__.py:18: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
+  from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+w01#0    exp=['weather']                        pred=['weather']                        ok
+w02#0    exp=['weather']                        pred=['weather']                        ok
+w03#0    exp=['weather']                        pred=['weather']                        ok
+w04#0    exp=['weather']                        pred=['weather']                        ok
+w05#0    exp=['weather']                        pred=['weather']                        ok
+w06#0    exp=['weather']                        pred=['weather']                        ok
+w07#0    exp=['weather']                        pred=['weather']                        ok
+w08#0    exp=['weather']                        pred=['weather']                        ok
+w09#0    exp=['weather']                        pred=['weather']                        ok
+w10#0    exp=['weather']                        pred=['weather']                        ok
+n01#0    exp=['news']                           pred=['news']                           ok
+n02#0    exp=['news']                           pred=['news']                           ok
+n03#0    exp=['news']                           pred=['news']                           ok
+n04#0    exp=['news']                           pred=['news']                           ok
+n05#0    exp=['news']                           pred=['news']                           ok
+n06#0    exp=['news']                           pred=['news']                           ok
+n07#0    exp=['news']                           pred=['news']                           ok
+n08#0    exp=['news']                           pred=['news']                           ok
+n09#0    exp=['news']                           pred=['news']                           ok
+n10#0    exp=['news']                           pred=['news']                           ok
+i01#0    exp=['itinerary']                      pred=['itinerary']                      ok
+i02#0    exp=['itinerary']                      pred=['itinerary']                      ok
+i03#0    exp=['itinerary']                      pred=['itinerary']                      ok
+i04#0    exp=['itinerary']                      pred=['itinerary']                      ok
+i05#0    exp=['itinerary']                      pred=['itinerary']                      ok
+i06#0    exp=['itinerary']                      pred=['itinerary']                      ok
+i07#0    exp=['itinerary']                      pred=['itinerary']                      ok
+i08#0    exp=['itinerary']                      pred=['itinerary']                      ok
+m01#0    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m02#0    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m03#0    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m04#0    exp=['itinerary', 'weather']           pred=['itinerary', 'weather']           ok
+m05#0    exp=['itinerary', 'weather']           pred=['itinerary', 'weather']           ok
+m06#0    exp=['itinerary', 'news']              pred=['itinerary', 'news']              ok
+m07#0    exp=['itinerary', 'news', 'weather']   pred=['itinerary', 'news', 'weather']   ok
+c01#0    exp=[]                                 pred=[]                                 ok
+c02#0    exp=[]                                 pred=[]                                 ok
+c03#0    exp=[]                                 pred=[]                                 ok
+c04#0    exp=[]                                 pred=[]                                 ok
+c05#0    exp=[]                                 pred=[]                                 ok
+w01#1    exp=['weather']                        pred=['weather']                        ok
+w02#1    exp=['weather']                        pred=['weather']                        ok
+w03#1    exp=['weather']                        pred=['weather']                        ok
+w04#1    exp=['weather']                        pred=['weather']                        ok
+w05#1    exp=['weather']                        pred=['weather']                        ok
+w06#1    exp=['weather']                        pred=['weather']                        ok
+w07#1    exp=['weather']                        pred=['weather']                        ok
+w08#1    exp=['weather']                        pred=['weather']                        ok
+w09#1    exp=['weather']                        pred=['weather']                        ok
+w10#1    exp=['weather']                        pred=['weather']                        ok
+n01#1    exp=['news']                           pred=['news']                           ok
+n02#1    exp=['news']                           pred=['news']                           ok
+n03#1    exp=['news']                           pred=['news']                           ok
+n04#1    exp=['news']                           pred=['news']                           ok
+n05#1    exp=['news']                           pred=['news']                           ok
+n06#1    exp=['news']                           pred=['news']                           ok
+n07#1    exp=['news']                           pred=['news']                           ok
+n08#1    exp=['news']                           pred=['news']                           ok
+n09#1    exp=['news']                           pred=['news']                           ok
+n10#1    exp=['news']                           pred=['news']                           ok
+i01#1    exp=['itinerary']                      pred=['itinerary']                      ok
+i02#1    exp=['itinerary']                      pred=['itinerary']                      ok
+i03#1    exp=['itinerary']                      pred=['itinerary']                      ok
+i04#1    exp=['itinerary']                      pred=['itinerary']                      ok
+i05#1    exp=['itinerary']                      pred=['itinerary']                      ok
+i06#1    exp=['itinerary']                      pred=['itinerary']                      ok
+i07#1    exp=['itinerary']                      pred=['itinerary']                      ok
+i08#1    exp=['itinerary']                      pred=['itinerary']                      ok
+m01#1    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m02#1    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m03#1    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m04#1    exp=['itinerary', 'weather']           pred=['itinerary', 'weather']           ok
+m05#1    exp=['itinerary', 'weather']           pred=['itinerary', 'weather']           ok
+m06#1    exp=['itinerary', 'news']              pred=['itinerary', 'news']              ok
+m07#1    exp=['itinerary', 'news', 'weather']   pred=['itinerary', 'news', 'weather']   ok
+c01#1    exp=[]                                 pred=[]                                 ok
+c02#1    exp=[]                                 pred=[]                                 ok
+c03#1    exp=[]                                 pred=[]                                 ok
+c04#1    exp=[]                                 pred=[]                                 ok
+c05#1    exp=[]                                 pred=[]                                 ok
+w01#2    exp=['weather']                        pred=['weather']                        ok
+w02#2    exp=['weather']                        pred=['weather']                        ok
+w03#2    exp=['weather']                        pred=['weather']                        ok
+w04#2    exp=['weather']                        pred=['weather']                        ok
+w05#2    exp=['weather']                        pred=['weather']                        ok
+w06#2    exp=['weather']                        pred=['weather']                        ok
+w07#2    exp=['weather']                        pred=['weather']                        ok
+w08#2    exp=['weather']                        pred=['weather']                        ok
+w09#2    exp=['weather']                        pred=['weather']                        ok
+w10#2    exp=['weather']                        pred=['weather']                        ok
+n01#2    exp=['news']                           pred=['news']                           ok
+n02#2    exp=['news']                           pred=['news']                           ok
+n03#2    exp=['news']                           pred=['news']                           ok
+n04#2    exp=['news']                           pred=['news']                           ok
+n05#2    exp=['news']                           pred=['news']                           ok
+n06#2    exp=['news']                           pred=['news']                           ok
+n07#2    exp=['news']                           pred=['news']                           ok
+n08#2    exp=['news']                           pred=['news']                           ok
+n09#2    exp=['news']                           pred=['news']                           ok
+n10#2    exp=['news']                           pred=['news']                           ok
+i01#2    exp=['itinerary']                      pred=['itinerary']                      ok
+i02#2    exp=['itinerary']                      pred=['itinerary']                      ok
+i03#2    exp=['itinerary']                      pred=['itinerary']                      ok
+i04#2    exp=['itinerary']                      pred=['itinerary']                      ok
+i05#2    exp=['itinerary']                      pred=['itinerary']                      ok
+i06#2    exp=['itinerary']                      pred=['itinerary']                      ok
+i07#2    exp=['itinerary']                      pred=['itinerary']                      ok
+i08#2    exp=['itinerary']                      pred=['itinerary']                      ok
+m01#2    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m02#2    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m03#2    exp=['news', 'weather']                pred=['news', 'weather']                ok
+m04#2    exp=['itinerary', 'weather']           pred=['itinerary', 'weather']           ok
+m05#2    exp=['itinerary', 'weather']           pred=['itinerary', 'weather']           ok
+m06#2    exp=['itinerary', 'news']              pred=['itinerary', 'news']              ok
+m07#2    exp=['itinerary', 'news', 'weather']   pred=['itinerary', 'news', 'weather']   ok
+c01#2    exp=[]                                 pred=[]                                 ok
+c02#2    exp=[]                                 pred=[]                                 ok
+c03#2    exp=[]                                 pred=[]                                 ok
+c04#2    exp=[]                                 pred=[]                                 ok
+c05#2    exp=[]                                 pred=[]                                 ok
+
+ran 120 new calls this invocation; 120/120 complete

@@ -1,0 +1,25 @@
+{
+  "_comment": "20 date strings for tools._normalize_date. 'expect' is one of: {iso: 'YYYY-MM-DD'} fixed; {next: [month, day]} = next occurrence on/after today (leap days resolve to the next leap year); {error: true} = the safest correct behaviour is a ValueError. Tokens <TODAY_MD> / <YESTERDAY_MD> are replaced at runtime with e.g. 'Oct 11'. Expectations are the author's reading of the spec ('no year => next occurrence from today, never the past; unparseable => clear ValueError'); 'ambiguous' flags cases where reasonable people could expect something else.",
+  "cases": [
+    {"id": "d01", "input": "2027-05-05", "expect": {"iso": "2027-05-05"}},
+    {"id": "d02", "input": "May 5, 2027", "expect": {"iso": "2027-05-05"}},
+    {"id": "d03", "input": "5 May 2027", "expect": {"iso": "2027-05-05"}},
+    {"id": "d04", "input": "2027/05/05", "expect": {"iso": "2027-05-05"}},
+    {"id": "d05", "input": "20270505", "expect": {"iso": "2027-05-05"}},
+    {"id": "d06", "input": "Sept 3rd, 2027", "expect": {"iso": "2027-09-03"}},
+    {"id": "d07", "input": "05/06/2027", "expect": {"iso": "2027-05-06"}, "ambiguous": "US month-first assumed; a day-first reader would expect 2027-06-05"},
+    {"id": "d08", "input": "May 5", "expect": {"next": [5, 5]}},
+    {"id": "d09", "input": "5th of March", "expect": {"next": [3, 5]}},
+    {"id": "d10", "input": "Dec 31", "expect": {"next": [12, 31]}},
+    {"id": "d11", "input": "Jan 1", "expect": {"next": [1, 1]}},
+    {"id": "d12", "input": "<TODAY_MD>", "expect": {"next": "today"}, "note": "today's own month/day must resolve to today, not next year"},
+    {"id": "d13", "input": "<YESTERDAY_MD>", "expect": {"next": "yesterday"}, "note": "yesterday's month/day must roll to next year"},
+    {"id": "d14", "input": "Feb 29, 2028", "expect": {"iso": "2028-02-29"}},
+    {"id": "d15", "input": "Feb 29", "expect": {"next": [2, 29]}, "note": "year-less leap day should resolve to the next leap year (the code has leap handling in _with_year)"},
+    {"id": "d16", "input": "2027-02-30", "expect": {"error": true}},
+    {"id": "d17", "input": "not a date", "expect": {"error": true}},
+    {"id": "d18", "input": "", "expect": {"error": true}},
+    {"id": "d19", "input": "tomorrow", "expect": {"error": true}, "ambiguous": "relative words are unspecified by the spec; rejecting is treated as the safe outcome"},
+    {"id": "d20", "input": "13/25/2027", "expect": {"error": true}}
+  ]
+}

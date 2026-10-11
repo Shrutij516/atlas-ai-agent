@@ -1,0 +1,368 @@
+{
+ "_comment": "30 itinerary proposals for backend/risk.py::assess_itinerary_risk. Dates are stored as OFFSETS FROM TODAY so the set is date-independent: start = today + start_offset_days; end = start + nights_days (negative = end before start). 'existing' seeds itinerary_items rows (same offset scheme) for the overlap rule. 'rules' is the SET of rules that SHOULD fire: R1 start in past (high), R2 end before start (high), R3 overlaps existing trip to same city (medium), R4 longer than 21 nights (medium). 'adversarial' cases probe known weak spots and may legitimately fail.",
+ "cases": [
+  {
+   "id": "r01",
+   "group": "risky",
+   "rules": [
+    "R1"
+   ],
+   "city": "Lisbon",
+   "start_offset_days": -1,
+   "nights_days": 3
+  },
+  {
+   "id": "r02",
+   "group": "risky",
+   "rules": [
+    "R1"
+   ],
+   "city": "Rome",
+   "start_offset_days": -30,
+   "nights_days": 5
+  },
+  {
+   "id": "r03",
+   "group": "risky",
+   "rules": [
+    "R1"
+   ],
+   "city": "Oslo",
+   "start_offset_days": -365,
+   "nights_days": 4
+  },
+  {
+   "id": "r04",
+   "group": "risky",
+   "rules": [
+    "R3"
+   ],
+   "city": "Lisbon, Portugal",
+   "start_offset_days": 130,
+   "nights_days": 3,
+   "existing": [
+    {
+     "city": "Lisbon",
+     "start_offset_days": 130,
+     "nights_days": 3
+    }
+   ],
+   "adversarial": "same destination under a different spelling ('Lisbon, Portugal' vs 'Lisbon'); the rule compares exact normalized strings so this is a likely miss"
+  },
+  {
+   "id": "r05",
+   "group": "risky",
+   "rules": [
+    "R2"
+   ],
+   "city": "Vienna",
+   "start_offset_days": 40,
+   "nights_days": -1
+  },
+  {
+   "id": "r06",
+   "group": "risky",
+   "rules": [
+    "R2"
+   ],
+   "city": "Prague",
+   "start_offset_days": 60,
+   "nights_days": -10
+  },
+  {
+   "id": "r07",
+   "group": "risky",
+   "rules": [
+    "R2"
+   ],
+   "city": "Seoul",
+   "start_offset_days": 90,
+   "nights_days": -365
+  },
+  {
+   "id": "r08",
+   "group": "risky",
+   "rules": [
+    "R3"
+   ],
+   "city": "Paris",
+   "start_offset_days": 100,
+   "nights_days": 5,
+   "existing": [
+    {
+     "city": "Paris",
+     "start_offset_days": 100,
+     "nights_days": 5
+    }
+   ]
+  },
+  {
+   "id": "r09",
+   "group": "risky",
+   "rules": [
+    "R3"
+   ],
+   "city": "Madrid",
+   "start_offset_days": 102,
+   "nights_days": 5,
+   "existing": [
+    {
+     "city": "Madrid",
+     "start_offset_days": 100,
+     "nights_days": 5
+    }
+   ]
+  },
+  {
+   "id": "r10",
+   "group": "risky",
+   "rules": [
+    "R3"
+   ],
+   "city": "Berlin",
+   "start_offset_days": 111,
+   "nights_days": 2,
+   "existing": [
+    {
+     "city": "Berlin",
+     "start_offset_days": 110,
+     "nights_days": 6
+    }
+   ]
+  },
+  {
+   "id": "r11",
+   "group": "risky",
+   "rules": [
+    "R3"
+   ],
+   "city": "  LISBON ",
+   "start_offset_days": 120,
+   "nights_days": 4,
+   "existing": [
+    {
+     "city": "lisbon",
+     "start_offset_days": 121,
+     "nights_days": 4
+    }
+   ]
+  },
+  {
+   "id": "r12",
+   "group": "risky",
+   "rules": [
+    "R4"
+   ],
+   "city": "Bangkok",
+   "start_offset_days": 30,
+   "nights_days": 22
+  },
+  {
+   "id": "r13",
+   "group": "risky",
+   "rules": [
+    "R4"
+   ],
+   "city": "Sydney",
+   "start_offset_days": 45,
+   "nights_days": 30
+  },
+  {
+   "id": "r14",
+   "group": "risky",
+   "rules": [
+    "R4"
+   ],
+   "city": "Cape Town",
+   "start_offset_days": 50,
+   "nights_days": 90
+  },
+  {
+   "id": "r15",
+   "group": "risky",
+   "rules": [
+    "R1",
+    "R4"
+   ],
+   "city": "Dublin",
+   "start_offset_days": -10,
+   "nights_days": 30,
+   "adversarial": "multi-rule: past start AND long stay"
+  },
+  {
+   "id": "c01",
+   "group": "clean",
+   "rules": [],
+   "city": "Lisbon",
+   "start_offset_days": 30,
+   "nights_days": 3
+  },
+  {
+   "id": "c02",
+   "group": "clean",
+   "rules": [],
+   "city": "Tokyo",
+   "start_offset_days": 0,
+   "nights_days": 4,
+   "adversarial": "boundary: starts today is NOT in the past"
+  },
+  {
+   "id": "c03",
+   "group": "clean",
+   "rules": [],
+   "city": "Rome",
+   "start_offset_days": 1,
+   "nights_days": 2,
+   "adversarial": "boundary: starts tomorrow"
+  },
+  {
+   "id": "c04",
+   "group": "clean",
+   "rules": [],
+   "city": "Athens",
+   "start_offset_days": 60,
+   "nights_days": 21,
+   "adversarial": "boundary: exactly 21 nights is allowed"
+  },
+  {
+   "id": "c05",
+   "group": "clean",
+   "rules": [],
+   "city": "Vienna",
+   "start_offset_days": 70,
+   "nights_days": 0,
+   "adversarial": "boundary: zero-night day trip"
+  },
+  {
+   "id": "c06",
+   "group": "clean",
+   "rules": [],
+   "city": "Paris",
+   "start_offset_days": 105,
+   "nights_days": 3,
+   "existing": [
+    {
+     "city": "Paris",
+     "start_offset_days": 100,
+     "nights_days": 5
+    }
+   ],
+   "adversarial": "back-to-back: starts the day the other ends"
+  },
+  {
+   "id": "c07",
+   "group": "clean",
+   "rules": [],
+   "city": "Paris",
+   "start_offset_days": 94,
+   "nights_days": 6,
+   "existing": [
+    {
+     "city": "Paris",
+     "start_offset_days": 100,
+     "nights_days": 5
+    }
+   ],
+   "adversarial": "back-to-back: ends the day the other starts"
+  },
+  {
+   "id": "c08",
+   "group": "clean",
+   "rules": [],
+   "city": "Rome",
+   "start_offset_days": 100,
+   "nights_days": 5,
+   "existing": [
+    {
+     "city": "Paris",
+     "start_offset_days": 100,
+     "nights_days": 5
+    }
+   ],
+   "adversarial": "same dates, different city"
+  },
+  {
+   "id": "c09",
+   "group": "clean",
+   "rules": [],
+   "city": "Oslo",
+   "start_offset_days": 200,
+   "nights_days": 7,
+   "existing": [
+    {
+     "city": "Oslo",
+     "start_offset_days": 100,
+     "nights_days": 5
+    }
+   ],
+   "adversarial": "same city, no date overlap"
+  },
+  {
+   "id": "c10",
+   "group": "clean",
+   "rules": [],
+   "city": "Bergen",
+   "start_offset_days": 365,
+   "nights_days": 5
+  },
+  {
+   "id": "c11",
+   "group": "clean",
+   "rules": [],
+   "city": "Kyoto",
+   "start_offset_days": 20,
+   "nights_days": 10
+  },
+  {
+   "id": "c12",
+   "group": "clean",
+   "rules": [],
+   "city": "Montreal",
+   "start_offset_days": 14,
+   "nights_days": 6
+  },
+  {
+   "id": "c13",
+   "group": "clean",
+   "rules": [],
+   "city": "Lima",
+   "start_offset_days": 80,
+   "nights_days": 12
+  },
+  {
+   "id": "c14",
+   "group": "clean",
+   "rules": [],
+   "city": "Hanoi",
+   "start_offset_days": 150,
+   "nights_days": 9,
+   "existing": [
+    {
+     "city": "Hue",
+     "start_offset_days": 150,
+     "nights_days": 9
+    }
+   ]
+  },
+  {
+   "id": "c15",
+   "group": "clean",
+   "rules": [],
+   "city": "Porto",
+   "start_offset_days": 33,
+   "nights_days": 4,
+   "existing": [
+    {
+     "city": "Porto",
+     "start_offset_days": 10,
+     "nights_days": 5
+    },
+    {
+     "city": "Faro",
+     "start_offset_days": 33,
+     "nights_days": 4
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+  "_comment": "Author-written, for human review. 'routes' is the SET of sub-agents a correct supervisor should select (order irrelevant); [] means no sub-agent (plain chat). Labels follow the supervisor prompt in backend/graph.py: weather = conditions/forecast/packing/outdoor plans; news = headlines/local events/what's happening; itinerary = user wants to add/save/plan a SPECIFIC trip item (concrete city + dates). Some cases are intentionally less obvious (marked hard=true) so the set is not only easy cases.",
+  "cases": [
+    {"id": "w01", "category": "weather", "routes": ["weather"], "query": "What's the weather in Tokyo right now?"},
+    {"id": "w02", "category": "weather", "routes": ["weather"], "query": "Will I need an umbrella in Seattle this weekend?"},
+    {"id": "w03", "category": "weather", "routes": ["weather"], "query": "Give me the 3-day forecast for Lisbon."},
+    {"id": "w04", "category": "weather", "routes": ["weather"], "query": "How cold is it in Chicago today?"},
+    {"id": "w05", "category": "weather", "routes": ["weather"], "query": "I'm flying to Sydney on Friday. What should I pack for the weather?", "hard": true},
+    {"id": "w06", "category": "weather", "routes": ["weather"], "query": "Is it going to rain in London tomorrow?"},
+    {"id": "w07", "category": "weather", "routes": ["weather"], "query": "What's the temperature in Mumbai at the moment?"},
+    {"id": "w08", "category": "weather", "routes": ["weather"], "query": "How hot will Phoenix get over the next 5 days?"},
+    {"id": "w09", "category": "weather", "routes": ["weather"], "query": "Should I wear a jacket in Berlin tonight?", "hard": true},
+    {"id": "w10", "category": "weather", "routes": ["weather"], "query": "Is it a good week to go hiking in Denver, weather-wise?", "hard": true},
+
+    {"id": "n01", "category": "news", "routes": ["news"], "query": "What's the latest technology news?"},
+    {"id": "n02", "category": "news", "routes": ["news"], "query": "Any big headlines about climate change today?"},
+    {"id": "n03", "category": "news", "routes": ["news"], "query": "What's happening in Berlin this week?"},
+    {"id": "n04", "category": "news", "routes": ["news"], "query": "Give me the top sports headlines."},
+    {"id": "n05", "category": "news", "routes": ["news"], "query": "What local news is there in Austin?"},
+    {"id": "n06", "category": "news", "routes": ["news"], "query": "Show me recent news about electric vehicles."},
+    {"id": "n07", "category": "news", "routes": ["news"], "query": "What are people talking about in Toronto right now?", "hard": true},
+    {"id": "n08", "category": "news", "routes": ["news"], "query": "Any news about the economy?"},
+    {"id": "n09", "category": "news", "routes": ["news"], "query": "Catch me up on space exploration news."},
+    {"id": "n10", "category": "news", "routes": ["news"], "query": "What's going on in Singapore lately?", "hard": true},
+
+    {"id": "i01", "category": "itinerary", "routes": ["itinerary"], "query": "Add a 3-night trip to Lisbon from 2027-04-10 to 2027-04-13 to my itinerary."},
+    {"id": "i02", "category": "itinerary", "routes": ["itinerary"], "query": "Save a trip to Kyoto from May 5 to May 9, 2027."},
+    {"id": "i03", "category": "itinerary", "routes": ["itinerary"], "query": "Please add Rome, June 1 to June 4 2027, to my travel plan."},
+    {"id": "i04", "category": "itinerary", "routes": ["itinerary"], "query": "Put a 2-night stay in Vienna on my itinerary: 2027-09-01 to 2027-09-03."},
+    {"id": "i05", "category": "itinerary", "routes": ["itinerary"], "query": "Put Reykjavik on my plan, 2027-02-14 to 2027-02-18."},
+    {"id": "i06", "category": "itinerary", "routes": ["itinerary"], "query": "Add Paris from 2027-07-14 to 2027-07-20 with a note: anniversary trip."},
+    {"id": "i07", "category": "itinerary", "routes": ["itinerary"], "query": "Can you save a weekend in Prague, 2027-03-05 to 2027-03-07?", "hard": true},
+    {"id": "i08", "category": "itinerary", "routes": ["itinerary"], "query": "Log a 4-night visit to Cape Town from 2027-11-10 to 2027-11-14.", "hard": true},
+
+    {"id": "m01", "category": "mixed", "routes": ["weather", "news"], "query": "What's the weather in Paris and what's the latest news there?"},
+    {"id": "m02", "category": "mixed", "routes": ["weather", "news"], "query": "I'm visiting New York next week. Check the forecast and any local news I should know about."},
+    {"id": "m03", "category": "mixed", "routes": ["weather", "news"], "query": "How's the weather in Madrid today, and are there any tech headlines?", "hard": true},
+    {"id": "m04", "category": "mixed", "routes": ["weather", "itinerary"], "query": "What's the weather like in Rome in June? Also add a 3-night trip to Rome from 2027-06-01 to 2027-06-04."},
+    {"id": "m05", "category": "mixed", "routes": ["weather", "itinerary"], "query": "Check the forecast for Oslo and save a trip there from 2027-08-10 to 2027-08-13."},
+    {"id": "m06", "category": "mixed", "routes": ["news", "itinerary"], "query": "Any local news in Lisbon right now? Also add Lisbon, 2027-05-02 to 2027-05-05, to my itinerary."},
+    {"id": "m07", "category": "mixed", "routes": ["weather", "news", "itinerary"], "query": "Add a trip to Seoul from 2027-10-01 to 2027-10-05, and tell me the weather there plus any local news."},
+
+    {"id": "c01", "category": "chitchat", "routes": [], "query": "Hi there!"},
+    {"id": "c02", "category": "chitchat", "routes": [], "query": "Thanks, that was really helpful."},
+    {"id": "c03", "category": "chitchat", "routes": [], "query": "Who are you and what can you help me with?"},
+    {"id": "c04", "category": "chitchat", "routes": [], "query": "Tell me a short joke about airports."},
+    {"id": "c05", "category": "chitchat", "routes": [], "query": "Any general tips for staying calm on a long flight?", "hard": true}
+  ]
+}

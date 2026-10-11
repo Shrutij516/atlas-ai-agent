@@ -373,6 +373,30 @@ Try: *"What's the weather in San Francisco this week?"* — you should see a sta
 
 ---
 
+## Evaluation
+
+`evals/` is a reproducible evaluation harness. It changes no application code: it runs the real supervisor node, graph, risk rules and HTTP API against throwaway SQLite databases, with retry/backoff for Groq rate limits (every retry is logged). Definitions, n, how each number is computed, raw per-run records and known limitations are in **[evals/RESULTS.md](evals/RESULTS.md)** and `evals/results/`.
+
+**Status: partial.** The free Groq tier caps this model at 200K tokens/day (8K/minute) and NewsAPI at 100 calls/day, and the full suite needs roughly 1M+ tokens, so the evals are resumable and run in priority order. Measured so far (model `openai/gpt-oss-120b`, all test sets author-written):
+
+| Eval | Result | n |
+|---|---|---|
+| Supervisor routing, exact route-set match | 120/120 (95% CI 96.9-100%) | 40 queries x 3 runs (only 9 marked hard) |
+| Risk rules (`risk.py`) | 14/15 risky flagged, 0/15 clean flagged; recall 1.00 for R1/R2/R4, 0.80 for R3 (a duplicate trip with a variant city spelling is missed) | 30 proposals |
+| `_normalize_date` | 19/20 correct (`"Feb 29"` with no year is rejected instead of resolving to the next leap year) | 20 strings |
+| Human-in-the-loop integrity, real API + SQLite audit | 20/20 passed, 0 orphan item rows, every decision and edit matched | 8 approve / 6 edit / 6 reject |
+| Original single agent vs multi-agent, weather+news queries | single agent covered every part 3/3, multi-agent 3/4; single agent was faster and used fewer tokens. **Inconclusive at this n**, and not evidence the multi-agent graph is better | 3-4 runs each |
+| Parallel fan-out vs sequential latency | **not run yet** (quota); no number is claimed | 0/70 |
+| LangSmith token/cost/tool-error traces | **not enabled** (no key in the environment); token and tool counts are recorded locally instead | n/a |
+
+```bash
+# backend/.venv (Python 3.11) and mcp-server must be running; exact steps in evals/RESULTS.md
+backend/.venv/bin/python evals/eval_risk.py
+backend/.venv/bin/python evals/eval_routing.py
+backend/.venv/bin/python evals/eval_hitl.py
+backend/.venv/bin/python evals/report.py     # regenerates evals/results.json and evals/RESULTS.md
+```
+
 ## Project Structure
 
 ```
@@ -405,8 +429,9 @@ atlas-ai-agent/
 │   ├── .env.example
 │   ├── atlas.db                 # SQLite DB — created at runtime, gitignored
 │   └── .venv/                   # Python 3.11 virtualenv — gitignored
-└── frontend/
-    └── index.html              # Chat UI + approval cards + audit log viewer
+├── frontend/
+│   └── index.html              # Chat UI + approval cards + audit log viewer
+└── evals/                      # Evaluation harness, raw results, RESULTS.md (see Evaluation)
 ```
 
 ---

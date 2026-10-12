@@ -13,7 +13,10 @@ and finally audits SQLite directly:
 Reported as x/20 (a proposal passes only if EVERY applicable check passes;
 proposals that never reached `pending_approval` count as failures).
 
-  python evals/eval_hitl.py [--daily-budget 190000]
+  python evals/eval_hitl.py [--daily-budget 190000] [--out hitl]
+
+--out names the results file (evals/results/<out>.jsonl) and the server log
+(evals/logs/<out>_server.log).
 """
 from __future__ import annotations
 
@@ -105,12 +108,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--daily-budget", type=int, default=190_000)
     ap.add_argument("--limit", type=int, default=20, help="run only the first N proposals (for smoke tests)")
+    ap.add_argument("--out", default="hitl", help="results file name under evals/results/ (no extension)")
     args = ap.parse_args()
 
     common.load_backend_env()
-    store = common.ResultStore("hitl")
+    store = common.ResultStore(args.out)
     env = {**os.environ, "EVAL_DB_NAME": "hitl", "EVAL_PORT": str(PORT)}
-    server_log = open(common.LOGS_DIR / "hitl_server.log", "w")
+    server_log = open(common.LOGS_DIR / f"{args.out}_server.log", "w")
     srv = subprocess.Popen([str(common.BACKEND / ".venv/bin/python"), str(common.EVALS / "serve_isolated.py")],
                            env=env, stdout=server_log, stderr=server_log, cwd=str(common.BACKEND))
     db_file = str(common.WORK_DIR / "hitl" / "atlas.db")

@@ -4,7 +4,10 @@ Runs the REAL supervisor node (graph.py's `supervisor_node`, pulled from the
 compiled graph) in isolation, N times per query. No tools run, so no MCP/news
 quota is used. Resumable: completed (case, run) pairs are skipped.
 
-  python evals/eval_routing.py [--runs 3] [--daily-budget 190000]
+  python evals/eval_routing.py [--runs 3] [--daily-budget 190000] [--out routing]
+
+--out names the results file (evals/results/<out>.jsonl); use a new name for a
+fresh run, since an existing file's completed (case, run) pairs are skipped.
 """
 from __future__ import annotations
 
@@ -25,6 +28,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--daily-budget", type=int, default=190_000)
+    ap.add_argument("--out", default="routing", help="results file name under evals/results/ (no extension)")
     args = ap.parse_args()
 
     model = common.load_backend_env()
@@ -32,7 +36,7 @@ def main() -> int:
     from langchain_core.messages import HumanMessage
 
     node = graph._build_graph(None).nodes["supervisor"].bound
-    store = common.ResultStore("routing")
+    store = common.ResultStore(args.out)
     done = store.done()
     ran = 0
     try:

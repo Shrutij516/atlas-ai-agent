@@ -53,11 +53,23 @@ class RouteDecision(BaseModel):
     )
 
 
+# Written by the supervisor at the start of every turn. sub_results is
+# checkpointed per thread, so without a reset the aggregator on turn N would
+# also see findings from turns 1..N-1. A plain dict (not a custom object) so it
+# serializes cleanly into the checkpointer's pending writes.
+SUB_RESULTS_RESET_KEY = "__reset__"
+SUB_RESULTS_RESET: dict[str, str] = {SUB_RESULTS_RESET_KEY: ""}
+
+
 def _merge_sub_results(current: dict[str, str], update: dict[str, str]) -> dict[str, str]:
     # weather_agent and news_agent can both write this key in the same
     # superstep (fan-out from the supervisor), so a reducer is required —
     # without one, LangGraph raises on concurrent writes to the same key.
-    return {**(current or {}), **(update or {})}
+    # LangGraph applies each write in turn, so parallel writes still merge.
+    update = update or {}
+    if SUB_RESULTS_RESET_KEY in update:
+        return {k: v for k, v in update.items() if k != SUB_RESULTS_RESET_KEY}
+    return {**(current or {}), **update}
 
 
 class AgentState(TypedDict):
@@ -241,7 +253,7 @@ def _build_graph(checkpointer: AsyncSqliteSaver):
             {"messages": state["messages"]}, config
         )
         route = list(dict.fromkeys(decision.route))
-        return {"route": route}
+        return {"route": route, "sub_results": SUB_RESULTS_RESET}
 
     def weather_agent_node(state: AgentState, config: RunnableConfig) -> dict:
         result = weather_sub_agent.invoke({"messages": state["messages"]}, config)

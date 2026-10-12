@@ -72,6 +72,21 @@ def _to_langchain_messages(history: list[ChatMessage], user_message: str):
     return messages
 
 
+def _turn_input_messages(state, request: ChatRequest) -> list[BaseMessage]:
+    """Messages to feed the graph for this turn.
+
+    The client resends the full history every turn, but `messages` uses the
+    add_messages reducer and is checkpointed per thread_id, so passing that
+    history again would append a second copy of every earlier message. Once
+    the thread has a checkpoint, the server's copy is authoritative and only
+    the new user message is added; a thread with no checkpoint yet is seeded
+    from the client history, as before.
+    """
+    if state.values.get("messages"):
+        return [HumanMessage(content=request.message)]
+    return _to_langchain_messages(request.history, request.message)
+
+
 def _message_text(message: BaseMessage) -> str:
     content = message.content
     if isinstance(content, str):
@@ -192,7 +207,6 @@ def _log_assistant_response(response: str) -> None:
 
 async def _run_agent(request: ChatRequest) -> str:
     agent = await get_agent()
-    messages = _to_langchain_messages(request.history, request.message)
     thread_id = request.conversation_id or str(uuid.uuid4())
     config = {"configurable": {"thread_id": thread_id}}
 
@@ -209,6 +223,7 @@ async def _run_agent(request: ChatRequest) -> str:
             "another message."
         )
 
+    messages = _turn_input_messages(pending, request)
     final_output = None
 
     async for event in agent.astream_events(
@@ -347,7 +362,6 @@ async def _stream_agent_response(
     _log_user_message(request.message, len(request.history))
 
     agent = await get_agent()
-    messages = _to_langchain_messages(request.history, request.message)
     # Per-conversation, not per-request: the client generates conversation_id
     # once (e.g. crypto.randomUUID() at chat-session start) and resends it
     # every turn, so this thread_id is stable across the whole conversation —
@@ -378,6 +392,7 @@ async def _stream_agent_response(
         )
         return
 
+    messages = _turn_input_messages(pending, request)
     yield _sse_event("status", {"message": DEFAULT_STATUS_MESSAGE})
 
     def build_history(_final_messages: list, reply: str) -> list[ChatMessage]:

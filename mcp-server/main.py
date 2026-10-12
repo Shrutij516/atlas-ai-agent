@@ -10,8 +10,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from config import get_settings
+from logging_config import get_logger, setup_logging
 from routers import news, weather
 from services.errors import ServiceError
+
+setup_logging()
+logger = get_logger("main")
 
 
 @asynccontextmanager
@@ -37,7 +41,13 @@ app.include_router(news.router)
 
 
 @app.exception_handler(ServiceError)
-async def service_error_handler(_: Request, exc: ServiceError) -> JSONResponse:
+async def service_error_handler(request: Request, exc: ServiceError) -> JSONResponse:
+    logger.error(
+        "request_failed path=%s status_code=%s error=%s",
+        request.url.path,
+        exc.status_code,
+        exc.message,
+    )
     return JSONResponse(
         status_code=exc.status_code,
         content={"success": False, "error": exc.message},
@@ -45,7 +55,7 @@ async def service_error_handler(_: Request, exc: ServiceError) -> JSONResponse:
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     messages: list[str] = []
 
     for error in exc.errors():
@@ -71,9 +81,17 @@ async def validation_error_handler(_: Request, exc: RequestValidationError) -> J
         else:
             messages.append(error.get("msg", "Invalid request."))
 
+    error_message = " ".join(dict.fromkeys(messages))
+    logger.error(
+        "request_failed path=%s status_code=422 error=%s details=%s",
+        request.url.path,
+        error_message,
+        exc.errors(),
+    )
+
     return JSONResponse(
         status_code=422,
-        content={"success": False, "error": " ".join(dict.fromkeys(messages))},
+        content={"success": False, "error": error_message},
     )
 
 

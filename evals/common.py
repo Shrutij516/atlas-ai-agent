@@ -536,12 +536,18 @@ def install_isolated_db(work_name: str) -> Path:
     d.mkdir(parents=True, exist_ok=True)
     for suffix in ("", "-wal", "-shm", "-journal"):
         (d / f"atlas.db{suffix}").unlink(missing_ok=True)
+    # db.py prefers ATLAS_DB_PATH over its __file__-relative default; an
+    # inherited value would point evals at a real database, so drop it.
+    os.environ.pop("ATLAS_DB_PATH", None)
     src = (BACKEND / "db.py").read_text()
     mod = types.ModuleType("db")
     mod.__file__ = str(d / "db.py")
     sys.modules["db"] = mod
     exec(compile(src, str(BACKEND / "db.py"), "exec"), mod.__dict__)
     assert Path(mod.DB_PATH) == d / "atlas.db", mod.DB_PATH
+    # db.py no longer creates tables on import (main.py's lifespan does);
+    # evals that bypass the FastAPI app still need them.
+    mod.init_db()
     return d / "atlas.db"
 
 

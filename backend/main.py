@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException
@@ -12,7 +13,7 @@ from langgraph.types import Command
 
 from agent import get_agent
 from config import get_settings
-from db import insert_audit_log_proposal, list_audit_log
+from db import DB_PATH, init_db, insert_audit_log_proposal, list_audit_log
 from graph import GRAPH_NAME
 from logging_config import get_logger, setup_logging
 from schemas import (
@@ -32,10 +33,23 @@ from status_messages import (
 setup_logging()
 logger = get_logger("main")
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Tables are created here rather than at db.py import time, so importing
+    # backend modules (tests, evals) never creates a database file as a side
+    # effect. The checkpointer's own tables are still created lazily by
+    # graph.get_graph() on first use, in this same file.
+    init_db()
+    logger.info("db_initialized path=%s", DB_PATH)
+    yield
+
+
 app = FastAPI(
     title="Agent Chat Backend",
     description="LangChain agent backend with weather and news tool calling",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

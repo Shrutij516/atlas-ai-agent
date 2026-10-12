@@ -7,23 +7,15 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# atlas.db (itinerary_items, audit_log, and the LangGraph checkpointer's own
-# tables for in-flight interrupts) is created fresh inside the container by
-# db.py's init_db() at import time — .dockerignore excludes any *.db* file
-# from the build context, so a locally-generated DB is never baked in.
+# atlas.db (itinerary_items, audit_log, and the LangGraph checkpointer's
+# tables for in-flight interrupts) is never baked into the image —
+# .dockerignore excludes *.db*. Its location comes from ATLAS_DB_PATH;
+# docker-compose.yml sets it to /data/atlas.db on the atlas_data named volume
+# so data survives container replacement. Without that variable it falls back
+# to /app/atlas.db in the container's writable layer (lost on replacement).
+# Tables are created by main.py's lifespan at startup.
 #
-# FLAG: no volume is mounted for it here or in docker-compose.yml, so this
-# is SQLite data living in the container's writable layer only. It survives
-# a plain restart (`restart: unless-stopped` keeps the same container), but
-# is permanently lost on any container replacement — `docker compose up
-# --build`, a redeploy, `docker rm`, or scaling to >1 replica (each gets its
-# own independent file, so approvals/audit history diverge across them).
-# For a feature whose entire point is a persistent, reviewable audit trail
-# and resumable pending approvals, this is a real gap, not a hardening nice-
-# to-have: an itinerary proposal a human hasn't approved yet is silently
-# discarded if the container is torn down first. Needs a named volume
-# mounted at wherever atlas.db lives (and DB_PATH in db.py made configurable
-# via an env var to point at it) before this goes anywhere that redeploys.
+# Still single-writer SQLite: do not scale this service to >1 replica.
 
 EXPOSE 8000
 

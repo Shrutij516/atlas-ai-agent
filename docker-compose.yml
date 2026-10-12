@@ -1,0 +1,70 @@
+services:
+  mcp-server:
+    build: ./mcp-server
+    env_file: ./mcp-server/.env
+    expose:
+      - "8001"
+    networks:
+      - atlas
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      MCP_SERVER_URL: http://mcp-server:8001
+      # SQLite (itinerary items, audit log, LangGraph checkpoints) lives on a
+      # named volume so it survives `docker compose down` / `up --build`.
+      ATLAS_DB_PATH: /data/atlas.db
+    volumes:
+      - atlas_data:/data
+    expose:
+      - "8000"
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    networks:
+      - atlas
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - atlas
+    restart: unless-stopped
+
+volumes:
+  atlas_data:
+
+networks:
+  atlas:
+    driver: bridge

@@ -1,7 +1,7 @@
 # Environment
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Python
 __pycache__/
@@ -25,9 +25,13 @@ node_modules/
 *.db-wal
 *.db-shm
 
+# Local data directories (e.g. a bind-mounted SQLite volume)
+/data/
+
 # IDE / OS
 .idea/
 .vscode/
 .DS_Store
 *.swp
 *.swo
+.pytest_cache/

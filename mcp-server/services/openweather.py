@@ -2,12 +2,16 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timezone
+from time import perf_counter
 from typing import Any
 
 import httpx
 
 from config import OPENWEATHER_BASE_URL, get_settings
+from logging_config import get_logger
 from services.errors import ServiceError
+
+logger = get_logger("services.openweather")
 
 FORECAST_MIN_DAYS = 1
 FORECAST_MAX_DAYS = 5
@@ -16,6 +20,7 @@ FORECAST_MAX_DAYS = 5
 async def _request(client: httpx.AsyncClient, path: str, params: dict[str, Any]) -> Any:
     settings = get_settings()
     timeout = settings.request_timeout
+    start = perf_counter()
 
     try:
         response = await client.get(
@@ -24,23 +29,49 @@ async def _request(client: httpx.AsyncClient, path: str, params: dict[str, Any])
             timeout=timeout,
         )
     except httpx.TimeoutException as exc:
+        logger.error(
+            "api_error provider=openweathermap path=%s error=timeout details=%s",
+            path,
+            exc,
+            exc_info=True,
+        )
         raise ServiceError(
             "The weather service took too long to respond. Please try again in a moment.",
             status_code=504,
         ) from exc
     except httpx.RequestError as exc:
+        logger.error(
+            "api_error provider=openweathermap path=%s error=request_failed details=%s",
+            path,
+            exc,
+            exc_info=True,
+        )
         raise ServiceError(
             "Unable to reach the weather service. Check your network connection and try again.",
             status_code=502,
         ) from exc
 
+    duration_ms = (perf_counter() - start) * 1000
+
     if response.status_code == 401:
+        logger.error(
+            "api_error provider=openweathermap path=%s status_code=401 duration_ms=%.2f error=authentication_failed",
+            path,
+            duration_ms,
+        )
         raise ServiceError(
             "Weather API authentication failed. Verify OPENWEATHERMAP_API_KEY in your .env file.",
             status_code=502,
         )
 
     if response.status_code >= 500:
+        logger.error(
+            "api_error provider=openweathermap path=%s status_code=%s duration_ms=%.2f error=upstream_unavailable body=%s",
+            path,
+            response.status_code,
+            duration_ms,
+            response.text,
+        )
         raise ServiceError(
             "The weather service is temporarily unavailable. Please try again later.",
             status_code=502,
@@ -50,8 +81,21 @@ async def _request(client: httpx.AsyncClient, path: str, params: dict[str, Any])
 
     if response.status_code != 200:
         message = data.get("message", "Unexpected error from weather service.")
+        logger.error(
+            "api_error provider=openweathermap path=%s status_code=%s duration_ms=%.2f error=%s",
+            path,
+            response.status_code,
+            duration_ms,
+            message,
+        )
         raise ServiceError(message, status_code=502)
 
+    logger.info(
+        "api_response provider=openweathermap path=%s status_code=%s duration_ms=%.2f",
+        path,
+        response.status_code,
+        duration_ms,
+    )
     return data
 
 
@@ -91,6 +135,10 @@ async def geocode_city(client: httpx.AsyncClient, city: str) -> dict[str, Any]:
     )
 
     if not results:
+        logger.error(
+            "geocode_failed provider=openweathermap city=%s error=city_not_found",
+            city,
+        )
         raise ServiceError(
             f'City "{city}" was not found. Please check the spelling and try again '
             '(include country if needed, e.g. "Paris, FR").',

@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+from time import perf_counter
 from typing import Any
 
 import httpx
 
 from config import NEWSAPI_BASE_URL, get_settings
+from logging_config import get_logger
 from services.errors import ServiceError
 from services.openweather import geocode_city
+
+logger = get_logger("services.newsapi")
 
 
 def _validate_topic(topic: str | None) -> str:
@@ -43,6 +47,7 @@ async def _request(
 ) -> dict[str, Any]:
     settings = get_settings()
     timeout = settings.request_timeout
+    start = perf_counter()
 
     try:
         response = await client.get(
@@ -51,19 +56,37 @@ async def _request(
             timeout=timeout,
         )
     except httpx.TimeoutException as exc:
+        logger.error(
+            "api_error provider=newsapi path=%s error=timeout details=%s",
+            path,
+            exc,
+            exc_info=True,
+        )
         raise ServiceError(
             "The news service took too long to respond. Please try again in a moment.",
             status_code=504,
         ) from exc
     except httpx.RequestError as exc:
+        logger.error(
+            "api_error provider=newsapi path=%s error=request_failed details=%s",
+            path,
+            exc,
+            exc_info=True,
+        )
         raise ServiceError(
             "Unable to reach the news service. Check your network connection and try again.",
             status_code=502,
         ) from exc
 
+    duration_ms = (perf_counter() - start) * 1000
     data = response.json()
 
     if response.status_code == 401:
+        logger.error(
+            "api_error provider=newsapi path=%s status_code=401 duration_ms=%.2f error=authentication_failed",
+            path,
+            duration_ms,
+        )
         raise ServiceError(
             "News API authentication failed. Verify NEWSAPI_KEY in your .env file.",
             status_code=502,
@@ -74,13 +97,34 @@ async def _request(
         code = data.get("code", "")
 
         if code == "rateLimited":
+            logger.error(
+                "api_error provider=newsapi path=%s status_code=%s duration_ms=%.2f error=rate_limited details=%s",
+                path,
+                response.status_code,
+                duration_ms,
+                message,
+            )
             raise ServiceError(
                 "News API rate limit reached. Please wait and try again.",
                 status_code=429,
             )
 
+        logger.error(
+            "api_error provider=newsapi path=%s status_code=%s duration_ms=%.2f error=%s code=%s",
+            path,
+            response.status_code,
+            duration_ms,
+            message,
+            code,
+        )
         raise ServiceError(message, status_code=502)
 
+    logger.info(
+        "api_response provider=newsapi path=%s status_code=%s duration_ms=%.2f",
+        path,
+        response.status_code,
+        duration_ms,
+    )
     return data
 
 

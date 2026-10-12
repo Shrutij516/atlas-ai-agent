@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -10,7 +11,13 @@ from typing import Any, Iterator
 # This database also backs phase 2's human-in-the-loop audit log, so this
 # module stays generic — a connection helper plus table-specific functions,
 # not itinerary-only.
-DB_PATH = Path(__file__).resolve().parent / "atlas.db"
+#
+# ATLAS_DB_PATH lets Docker point this at a mounted volume (/data/atlas.db) so
+# itinerary items, the audit log, and pending-approval checkpoints survive a
+# container replacement. Unset/empty falls back to backend/atlas.db, which is
+# also what evals/common.py's install_isolated_db relies on (it re-execs this
+# file with a scratch __file__).
+DB_PATH = Path(os.environ.get("ATLAS_DB_PATH") or Path(__file__).resolve().parent / "atlas.db")
 
 
 @contextmanager
@@ -25,6 +32,9 @@ def get_connection() -> Iterator[sqlite3.Connection]:
 
 
 def init_db() -> None:
+    """Create tables if missing. Called from main.py's FastAPI lifespan, not
+    at import time, so importing this module never creates a database file."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with get_connection() as conn:
         conn.execute(
             """
@@ -174,8 +184,3 @@ def list_audit_log(limit: int = 50) -> list[dict[str, Any]]:
             "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
         return [dict(row) for row in rows]
-
-
-# Runs once at import time, which happens during process startup via the
-# tools.py -> db.py import chain — no separate FastAPI startup hook needed.
-init_db()

@@ -1,0 +1,5 @@
+# Test-only dependencies. Not installed in the Docker image (the Dockerfile
+# installs requirements.txt only).
+#   pip install -r requirements.txt -r requirements-dev.txt
+pytest==9.1.1
+pytest-asyncio==1.4.0

@@ -167,7 +167,7 @@ POST /chat/stream                                    POST /approve
 
 `propose_itinerary_item` normalizes dates to ISO `YYYY-MM-DD` (`tools._normalize_date`) before the risk check. A year-less date such as `May 5` resolves to its next upcoming occurrence. **A year-less `Feb 29` is intentionally rejected** with an error asking for an explicit year (`Feb 29, 2028` is accepted): which leap year was meant is ambiguous, so the agent is made to ask instead of guessing. This behavior is pinned by `backend/tests/test_dates.py`.
 
-City names are compared for the overlap rule after normalization (case-insensitive, with anything after the first comma dropped), so `Lisbon, Portugal` overlaps an existing `Lisbon` trip. Trade-off: same-name cities in different countries or states (`Paris, FR` vs `Paris, TX`) are also treated as the same city, which can only cause an extra warning, never a missed one. Unit tests: `cd backend && python -m unittest discover -s tests`.
+City names are compared for the overlap rule after normalization (case-insensitive, with anything after the first comma dropped), so `Lisbon, Portugal` overlaps an existing `Lisbon` trip. Trade-off: same-name cities in different countries or states (`Paris, FR` vs `Paris, TX`) are also treated as the same city, which can only cause an extra warning, never a missed one. Tests: `cd backend && pip install -r requirements-dev.txt && python -m pytest`.
 
 ---
 
@@ -542,28 +542,24 @@ COPY index.html /usr/share/nginx/html/index.html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 ```
 
-### ⚠️ Known limitation: `atlas.db` has no persistent volume
+### Persistent data: `atlas.db` on a named volume
 
-`atlas.db` holds `itinerary_items`, the `audit_log` audit trail, **and** LangGraph's own checkpoint tables for any itinerary proposal currently paused awaiting approval. Right now it lives only inside the backend container's writable layer — no volume is mounted for it, either in the Dockerfiles above or in `docker-compose.yml`.
+`atlas.db` holds `itinerary_items`, the `audit_log` audit trail, **and** LangGraph's own checkpoint tables for any itinerary proposal currently paused awaiting approval. Its location comes from the `ATLAS_DB_PATH` environment variable (default: `backend/atlas.db`). `docker-compose.yml` sets `ATLAS_DB_PATH=/data/atlas.db` and mounts the `atlas_data` named volume at `/data`, so the data — including pending approvals — survives `docker compose down` / `up --build`. Only `docker compose down -v` deletes it.
 
-That means:
+Tables are created by the backend's FastAPI lifespan at startup, not at import time.
 
-- It survives a plain container restart (`restart: unless-stopped` keeps the same container), but is **permanently lost** on any container replacement — a rebuild, a redeploy, `docker compose up --build`, or `docker rm`.
-- Scaling `backend` to more than one replica gives each replica its own independent file, so itinerary data and audit history silently diverge across them.
-- An itinerary proposal a human hasn't approved or rejected yet is discarded with no warning if the container is torn down first — the checkpoint that would let `/approve` resume it is gone.
-
-**Before deploying this anywhere that redeploys**, mount a named volume for `atlas.db` and make `backend/db.py`'s `DB_PATH` configurable via an environment variable so it can point at the mounted path. This is a real gap, not a hardening nice-to-have, for a feature whose entire point is a persistent, reviewable audit trail.
+Remaining limit: this is still single-file SQLite, so do not scale `backend` beyond one replica.
 
 ### Production checklist
 
 | Concern | Recommendation |
 |---------|----------------|
 | **Secrets** | Inject via Docker secrets, a vault, or CI/CD — never bake keys into images |
-| **Persistent data** | Mount a volume for `atlas.db` and make `DB_PATH` configurable — see "Known limitation" above |
+| **Persistent data** | Done for Compose via the `atlas_data` volume and `ATLAS_DB_PATH` — see "Persistent data" above; back the volume up |
 | **CORS** | Restrict `allow_origins` in `backend/main.py` to your frontend domain |
 | **Frontend API URL** | Replace hardcoded `http://localhost:8000` in `index.html` with your production backend URL, or proxy API calls through nginx |
 | **HTTPS** | Terminate TLS at nginx or a load balancer (e.g. Caddy, Traefik, AWS ALB) |
-| **Scaling** | Scale `backend` horizontally only after fixing the `atlas.db` persistence gap above; keep `mcp-server` stateless and scale independently |
+| **Scaling** | Keep `backend` at one replica while it uses SQLite (move to a server database first); keep `mcp-server` stateless and scale independently |
 | **Rate limits** | OpenWeatherMap (1k/day) and NewsAPI (100/day) free tiers are dev-only — upgrade for production traffic |
 | **Logging** | Add structured logging and health-check monitoring for all three services |
 | **MCP server exposure** | Do **not** expose `mcp-server` publicly — keep it on the internal Docker network; only `backend` should reach it |

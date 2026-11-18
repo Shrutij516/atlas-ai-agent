@@ -11,7 +11,7 @@ from langchain_groq import ChatGroq
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
-from langgraph.prebuilt import create_react_agent
+from langgraph.prebuilt import ToolNode, create_react_agent
 from pydantic import BaseModel, Field
 
 from config import get_settings
@@ -19,6 +19,7 @@ from db import DB_PATH
 from prompts import SYSTEM_PROMPT
 from tools import (
     current_weather,
+    itinerary_tool_error_handler,
     local_news,
     news_headlines,
     propose_itinerary_item,
@@ -178,7 +179,7 @@ def _build_llm() -> ChatGroq:
     )
 
 
-def _build_sub_agent(tools: list, persona_prompt: str):
+def _build_sub_agent(tools: list, persona_prompt: str, handle_tool_errors=True):
     llm = _build_llm()
     # Groq requires OpenAI-style tool schemas with tool_choice="auto".
     # Pre-bind tools so create_react_agent does not re-bind with defaults.
@@ -191,7 +192,11 @@ def _build_sub_agent(tools: list, persona_prompt: str):
         ]
     )
 
-    return create_react_agent(model_with_tools, tools, prompt=prompt)
+    # True is ToolNode's own default (every tool error becomes a message the
+    # model can react to); the itinerary agent passes a handler that lets
+    # approval-finalization failures propagate instead.
+    tool_node = ToolNode(tools, handle_tool_errors=handle_tool_errors)
+    return create_react_agent(model_with_tools, tool_node, prompt=prompt)
 
 
 _graph_lock = asyncio.Lock()
@@ -236,7 +241,9 @@ def _build_graph(checkpointer: AsyncSqliteSaver):
 
     weather_sub_agent = _build_sub_agent(WEATHER_TOOLS, WEATHER_AGENT_PROMPT)
     news_sub_agent = _build_sub_agent(NEWS_TOOLS, NEWS_AGENT_PROMPT)
-    itinerary_sub_agent = _build_sub_agent(ITINERARY_TOOLS, ITINERARY_AGENT_PROMPT)
+    itinerary_sub_agent = _build_sub_agent(
+        ITINERARY_TOOLS, ITINERARY_AGENT_PROMPT, handle_tool_errors=itinerary_tool_error_handler
+    )
 
     aggregator_llm = _build_llm()
     aggregator_prompt_template = ChatPromptTemplate.from_messages(

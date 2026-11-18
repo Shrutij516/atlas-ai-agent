@@ -385,24 +385,90 @@
     #send-btn:hover:not(:disabled) { background: #1d4ed8; }
     #send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .signed-in-as {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .login-panel {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+
+    .login-form {
+      width: 100%;
+      max-width: 20rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+    }
+
+    .login-form h2 { font-size: 0.9375rem; font-weight: 600; }
+
+    .login-form input {
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      font-size: 0.9375rem;
+    }
+
+    .login-error { font-size: 0.8125rem; color: #991b1b; min-height: 1em; }
+
+    /* Signed out: only the login form. Signed in: everything but it. A body
+       class instead of [hidden], which loses to the display rules above. */
+    body.signed-out #messages,
+    body.signed-out .composer,
+    body.signed-out .header-actions,
+    body.signed-out .audit-log-panel { display: none !important; }
+    body:not(.signed-out) .login-panel { display: none; }
+
     @media (max-width: 480px) {
       .bubble-wrap { max-width: 88%; }
       header, .composer { padding-left: 1rem; padding-right: 1rem; }
     }
   </style>
 </head>
-<body>
+<body class="signed-out">
   <header>
     <div class="header-row">
       <div>
         <h1>Atlas</h1>
         <p>Travel & lifestyle assistant — weather, news, and recommendations</p>
       </div>
-      <button type="button" id="audit-log-toggle" class="audit-toggle-btn">
-        View audit log
-      </button>
+      <div class="header-actions">
+        <span class="signed-in-as" id="signed-in-as"></span>
+        <button type="button" id="audit-log-toggle" class="audit-toggle-btn">
+          View audit log
+        </button>
+        <button type="button" id="logout-btn" class="audit-toggle-btn">
+          Sign out
+        </button>
+      </div>
     </div>
   </header>
+
+  <section class="login-panel">
+    <form class="login-form" id="login-form">
+      <h2>Sign in to Atlas</h2>
+      <input type="text" id="login-username" placeholder="Username" autocomplete="username" aria-label="Username" required />
+      <input type="password" id="login-password" placeholder="Password" autocomplete="current-password" aria-label="Password" required />
+      <button type="submit" id="login-btn" class="approval-btn approve">Sign in</button>
+      <p class="login-error" id="login-error" aria-live="polite"></p>
+    </form>
+  </section>
 
   <section id="audit-log-panel" class="audit-log-panel" hidden>
     <div class="audit-log-header">
@@ -433,6 +499,7 @@
     const API_URL = "/chat/stream";
     const APPROVE_URL = "/approve";
     const AUDIT_LOG_URL = "/audit-log";
+    const CSRF_HEADER = "X-CSRF-Token";
     const WELCOME =
       "Hi, I'm Atlas. I can check live weather, forecast your trip, and pull the latest news for any city. What would you like to know?";
 
@@ -444,20 +511,100 @@
     const auditRefreshBtn = document.getElementById("audit-log-refresh");
     const auditPanel = document.getElementById("audit-log-panel");
     const auditContent = document.getElementById("audit-log-content");
+    const loginForm = document.getElementById("login-form");
+    const loginError = document.getElementById("login-error");
+    const logoutBtn = document.getElementById("logout-btn");
+    const signedInAs = document.getElementById("signed-in-as");
+
+    function newConversationId() {
+      return window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
 
     let conversationHistory = [];
-    // Stable for this whole chat session (one page load = one conversation,
+    // Stable for this whole chat session (one sign-in = one conversation,
     // matching conversationHistory's lifetime). Sent as conversation_id so
     // the backend's LangGraph checkpointer thread_id stays the same across
     // turns — required for an itinerary proposal's interrupt to still be
-    // resumable by a later /approve call in this same conversation.
-    let conversationId =
-      window.crypto && window.crypto.randomUUID
-        ? window.crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    // resumable by a later /approve call in this same conversation. The
+    // backend binds it to the signed-in user on first use.
+    let conversationId = newConversationId();
     let isBusy = false;
+    // Session-bound CSRF token from /auth/login or /auth/me. Kept in memory
+    // only; sent on every POST. The session cookie itself is HttpOnly.
+    let csrfToken = null;
 
-    appendAssistantMessage(WELCOME, { stream: false });
+    function showSignedIn(session) {
+      csrfToken = session.csrf_token;
+      signedInAs.textContent = `Signed in as ${session.username}`;
+      document.body.classList.remove("signed-out");
+      if (!messagesEl.childElementCount) {
+        appendAssistantMessage(WELCOME, { stream: false });
+      }
+      input.focus();
+    }
+
+    function showSignedOut(message) {
+      csrfToken = null;
+      signedInAs.textContent = "";
+      conversationHistory = [];
+      conversationId = newConversationId();
+      messagesEl.innerHTML = "";
+      auditPanel.hidden = true;
+      auditToggleBtn.textContent = "View audit log";
+      loginError.textContent = message || "";
+      document.body.classList.add("signed-out");
+    }
+
+    async function checkSession() {
+      try {
+        const response = await fetch("/auth/me");
+        if (response.ok) {
+          showSignedIn(await response.json());
+          return;
+        }
+      } catch (err) {
+        // Backend unreachable: fall through to the sign-in form.
+      }
+      showSignedOut();
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "";
+      const username = document.getElementById("login-username").value.trim();
+      const passwordEl = document.getElementById("login-password");
+      try {
+        const response = await fetch("/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password: passwordEl.value }),
+        });
+        passwordEl.value = "";
+        if (!response.ok) {
+          loginError.textContent =
+            response.status === 401 ? "Invalid username or password." : "Sign-in failed.";
+          return;
+        }
+        showSignedIn(await response.json());
+      } catch (err) {
+        loginError.textContent = "Couldn't reach the server.";
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      try {
+        await fetch("/auth/logout", {
+          method: "POST",
+          headers: { [CSRF_HEADER]: csrfToken || "" },
+        });
+      } finally {
+        showSignedOut();
+      }
+    });
+
+    checkSession();
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -626,10 +773,10 @@
       messagesEl.appendChild(row);
       scrollToBottom();
 
-      wireApprovalCard(row, bubble, pending.thread_id);
+      wireApprovalCard(row, bubble, pending.proposal_id);
     }
 
-    function wireApprovalCard(row, bubble, threadId) {
+    function wireApprovalCard(row, bubble, proposalId) {
       let resolved = false;
 
       const actionsEl = bubble.querySelector('[data-role="actions"]');
@@ -660,7 +807,7 @@
         setStatus("Atlas is thinking...");
 
         try {
-          const result = await submitApproval(threadId, decision, editedItem, (message) => {
+          const result = await submitApproval(proposalId, decision, editedItem, (message) => {
             setStatus(message);
           });
 
@@ -739,8 +886,8 @@
       );
     }
 
-    async function submitApproval(threadId, decision, editedItem, onStatus) {
-      const body = { thread_id: threadId, decision };
+    async function submitApproval(proposalId, decision, editedItem, onStatus) {
+      const body = { proposal_id: proposalId, decision };
       if (decision === "edit" && editedItem) {
         body.edited_item = editedItem;
       }
@@ -750,9 +897,14 @@
     async function streamSSE(url, body, onStatus) {
       const response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", [CSRF_HEADER]: csrfToken || "" },
         body: JSON.stringify(body),
       });
+
+      if (response.status === 401) {
+        showSignedOut("Your session has ended. Please sign in again.");
+        throw new Error("Your session has ended. Please sign in again.");
+      }
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
@@ -879,6 +1031,10 @@
 
       try {
         const response = await fetch(AUDIT_LOG_URL);
+        if (response.status === 401) {
+          showSignedOut("Your session has ended. Please sign in again.");
+          return;
+        }
         if (!response.ok) {
           throw new Error(`Request failed (${response.status})`);
         }
@@ -949,7 +1105,7 @@
 
       const decisionTd = document.createElement("td");
       decisionTd.className = "audit-decision";
-      decisionTd.textContent = row.human_decision || "pending";
+      decisionTd.textContent = row.human_decision || row.status || "pending";
       tr.appendChild(decisionTd);
 
       const finalTd = document.createElement("td");

@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import random
+import secrets
 import sqlite3
 import subprocess
 import sys
@@ -62,9 +63,10 @@ def plan() -> list[dict]:
     return out
 
 
-def sse_post(client: httpx.Client, path: str, body: dict) -> dict:
+def sse_post(client: httpx.Client, path: str, body: dict, csrf_token: str) -> dict:
     events, last = [], {}
-    with client.stream("POST", f"{BASE}{path}", json=body, timeout=None) as r:
+    headers = {"X-CSRF-Token": csrf_token}
+    with client.stream("POST", f"{BASE}{path}", json=body, headers=headers, timeout=None) as r:
         r.raise_for_status()
         ev = None
         for line in r.iter_lines():
@@ -113,7 +115,11 @@ def main() -> int:
 
     common.load_backend_env()
     store = common.ResultStore(args.out)
-    env = {**os.environ, "EVAL_DB_NAME": "hitl", "EVAL_PORT": str(PORT)}
+    # serve_isolated.py creates this throwaway user in the isolated DB; the
+    # password only ever lives in these two processes' environments.
+    eval_user, eval_password = "eval-hitl", secrets.token_urlsafe(24)
+    env = {**os.environ, "EVAL_DB_NAME": "hitl", "EVAL_PORT": str(PORT),
+           "EVAL_USERNAME": eval_user, "EVAL_PASSWORD": eval_password}
     server_log = open(common.LOGS_DIR / f"{args.out}_server.log", "w")
     srv = subprocess.Popen([str(common.BACKEND / ".venv/bin/python"), str(common.EVALS / "serve_isolated.py")],
                            env=env, stdout=server_log, stderr=server_log, cwd=str(common.BACKEND))
@@ -130,6 +136,9 @@ def main() -> int:
 
         results = []
         with httpx.Client() as client:
+            login = client.post(f"{BASE}/auth/login", json={"username": eval_user, "password": eval_password})
+            login.raise_for_status()
+            csrf_token = login.json()["csrf_token"]
             for p in plan()[: args.limit]:
                 common.check_daily_budget(EST_TOKENS_PER_PROPOSAL, args.daily_budget)
                 common.pace_ledger(EST_TOKENS_PER_PROPOSAL)
@@ -138,7 +147,8 @@ def main() -> int:
                 items_before, _ = db_rows(db_file)
                 t0 = time.perf_counter()
                 try:
-                    r1 = sse_post(client, "/chat/stream", {"message": p["message"], "history": [], "conversation_id": cid})
+                    r1 = sse_post(client, "/chat/stream", {"message": p["message"], "history": [], "conversation_id": cid},
+                                  csrf_token)
                     pend = r1["last"].get("pending_approval")
                     rec["events_propose"] = r1["events"]
                     rec["checks"]["reached_pending_approval"] = pend is not None
@@ -149,13 +159,13 @@ def main() -> int:
                         rec["proposed"], rec["risk"] = proposed, pend["risk"]
                         items_mid, _ = db_rows(db_file)
                         rec["checks"]["no_write_before_approval"] = len(items_mid) == len(items_before)
-                        body = {"thread_id": pend["thread_id"], "decision": p["action"]}
+                        body = {"proposal_id": pend["proposal_id"], "decision": p["action"]}
                         edited = None
                         if p["action"] == "edit":
                             edited = make_edit(p, proposed, p["i"])
                             body["edited_item"] = edited
                         rec["edited_item"] = edited
-                        r2 = sse_post(client, "/approve", body)
+                        r2 = sse_post(client, "/approve", body, csrf_token)
                         rec["events_approve"] = r2["events"]
                         rec["checks"]["approve_stream_completed"] = "done" in r2["events"] and "error" not in r2["events"]
                         if "error" in r2["last"]:

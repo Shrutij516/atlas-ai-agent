@@ -1,19 +1,41 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from typing import Any, AsyncIterator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.types import Command
 
 from agent import get_agent
+from auth import (
+    CSRF_HEADER,
+    AuthenticatedUser,
+    authenticate,
+    clear_session_cookie,
+    create_session,
+    csrf_protected_user,
+    current_user,
+    revoke_session,
+    set_session_cookie,
+)
 from config import get_settings
-from db import DB_PATH, init_db, insert_audit_log_proposal, list_audit_log
+from db import (
+    DB_PATH,
+    HUMAN_DECISION_LABELS,
+    claim_proposal,
+    claim_thread,
+    get_proposal,
+    init_db,
+    list_audit_log,
+    reclaim_for_redrive,
+)
 from graph import GRAPH_NAME
 from logging_config import get_logger, setup_logging
 from schemas import (
@@ -22,7 +44,10 @@ from schemas import (
     ChatMessage,
     ChatRequest,
     ChatResponse,
+    LoginRequest,
+    SessionInfo,
 )
+from tools import normalize_edited_item
 from status_messages import (
     DEFAULT_STATUS_MESSAGE,
     NODE_STATUS_MESSAGES,
@@ -52,13 +77,89 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# The bundled frontend is served same-origin by nginx and needs no CORS.
+# Credentialed cross-origin access is only enabled for explicitly listed
+# origins — never "*", which with credentials would let any site call the API
+# as a signed-in user.
+if get_settings().cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_settings().cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", CSRF_HEADER],
+    )
+
+
+# One graph run per conversation at a time, within this process. Only a
+# convenience against interleaved turns on the same thread: approval
+# exactly-once is enforced by the database (db.claim_proposal and
+# db.finalize_proposal), not by this lock, and it does not span replicas.
+_thread_locks: dict[str, asyncio.Lock] = {}
+
+
+async def _lock_thread(thread_id: str) -> asyncio.Lock | None:
+    lock = _thread_locks.setdefault(thread_id, asyncio.Lock())
+    if lock.locked():
+        return None
+    await lock.acquire()  # uncontended: returns without yielding
+    return lock
+
+
+def _unlock_thread(thread_id: str, lock: asyncio.Lock) -> None:
+    lock.release()
+    if not lock.locked() and _thread_locks.get(thread_id) is lock:
+        del _thread_locks[thread_id]
+
+
+# Identifies this backend process. Stored on every claim/re-drive, so a later
+# request can tell "this process is (or was) driving it" from "a previous
+# process claimed it". Atlas runs as a single backend process (SQLite, one
+# uvicorn worker); recovery relies on that, never on elapsed time.
+INSTANCE_ID = uuid.uuid4().hex
+
+
+@dataclass
+class _ApprovalRun:
+    """A decision being applied to the graph, in the background."""
+
+    proposal_id: str
+    thread_id: str
+    task: asyncio.Task | None = None
+    events: list[str] = field(default_factory=list)
+    changed: asyncio.Event = field(default_factory=asyncio.Event)
+    finished: bool = False
+
+
+# Approval runs in progress in this process, by proposal and by thread. A
+# run is an asyncio task that outlives the HTTP request, so a client
+# disconnect can't stop it halfway (it just stops listening). At most one run
+# per thread: two concurrent resumes of one conversation would race on its
+# checkpoint. Both maps are checked and updated without an await in between,
+# so within this process the checks are atomic.
+_approval_runs: dict[str, _ApprovalRun] = {}
+_approval_threads: dict[str, str] = {}
+
+
+def _graph_config(thread_id: str, user_id: int) -> dict:
+    # user_id rides along in configurable so propose_itinerary_item can
+    # record the proposal's owner and scope its risk check to that user.
+    return {"configurable": {"thread_id": thread_id, "user_id": user_id}}
+
+
+def _authorized_thread_id(request: ChatRequest, user: AuthenticatedUser) -> str:
+    """The thread for this request, bound to `user` on first use.
+
+    Another user's thread gets a 404, not a 403, so its existence isn't
+    confirmed.
+    """
+    thread_id = request.conversation_id or str(uuid.uuid4())
+    if not claim_thread(thread_id, user.id):
+        logger.warning(
+            "thread_access_denied thread_id=%s user_id=%s", thread_id, user.id
+        )
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return thread_id
 
 
 def _to_langchain_messages(history: list[ChatMessage], user_message: str):
@@ -188,12 +289,36 @@ def _node_start_name(event: dict) -> str | None:
 
 
 def _pending_approval_fields(state) -> dict[str, Any]:
-    interrupt_value = state.interrupts[0].value if state.interrupts else {}
+    # Several proposals can be pending at once (the model may propose more
+    # than one item in a turn). Surface them one at a time, in a stable order.
+    pending = sorted(state.interrupts, key=lambda item: item.id)
+    interrupt_value = pending[0].value if pending else {}
     return {
+        "proposal_id": interrupt_value.get("proposal_id"),
         "proposed_item": interrupt_value.get("proposed_item", {}),
         "risk": interrupt_value.get("risk", {"level": "high", "reasons": []}),
         "context_note": interrupt_value.get("context_note", ""),
     }
+
+
+def _pending_interrupt_for(state, proposal_id: str):
+    """The pending interrupt that belongs to `proposal_id`, or None.
+
+    Its `id` (LangGraph's hash of the interrupting task's namespace) is what
+    the resume is keyed by, so the decision reaches exactly this proposal even
+    when several are pending. If another pending interrupt shared that id, a
+    keyed resume couldn't tell them apart, so that's treated as not pending.
+    """
+    matches = [
+        item
+        for item in state.interrupts
+        if isinstance(item.value, dict) and item.value.get("proposal_id") == proposal_id
+    ]
+    if len(matches) != 1:
+        return None
+    if sum(1 for item in state.interrupts if item.id == matches[0].id) != 1:
+        return None
+    return matches[0]
 
 
 def _log_assistant_response(response: str) -> None:
@@ -205,10 +330,9 @@ def _log_assistant_response(response: str) -> None:
     )
 
 
-async def _run_agent(request: ChatRequest) -> str:
+async def _run_agent(request: ChatRequest, thread_id: str, user_id: int) -> str:
     agent = await get_agent()
-    thread_id = request.conversation_id or str(uuid.uuid4())
-    config = {"configurable": {"thread_id": thread_id}}
+    config = _graph_config(thread_id, user_id)
 
     pending = await agent.aget_state(config)
     if pending.next:
@@ -252,6 +376,7 @@ async def _stream_graph_run(
     config: dict,
     thread_id: str,
     build_history: Any,
+    sanitize_errors: bool = False,
 ) -> AsyncIterator[str]:
     """Drive one graph run (fresh turn or a resumed approval) as SSE events.
 
@@ -261,6 +386,10 @@ async def _stream_graph_run(
     `done` (graph completed). `build_history(final_messages, reply)` lets
     each caller supply its own way of producing the ChatMessage list, since
     /approve has no client-supplied request.history to append to.
+
+    With sanitize_errors (approval runs), a failure's `error` event carries a
+    generic message and a reference id instead of the exception text; the
+    full exception is logged server-side under the same id.
     """
     final_output = None
 
@@ -282,45 +411,34 @@ async def _stream_graph_run(
             elif _is_root_graph_end(event):
                 final_output = event.get("data", {}).get("output")
     except Exception as exc:
+        error_id = uuid.uuid4().hex[:12]
         logger.error(
-            "graph_stream_failed thread_id=%s error=%s",
+            "graph_stream_failed thread_id=%s error_id=%s error=%s",
             thread_id,
+            error_id,
             exc,
             exc_info=True,
         )
-        yield _sse_event(
-            "error",
-            {"detail": f"Agent failed to generate a response: {exc}"},
+        detail = (
+            _approval_error_detail(error_id)
+            if sanitize_errors
+            else f"Agent failed to generate a response: {exc}"
         )
+        yield _sse_event("error", {"detail": detail})
         return
 
     state = await agent.aget_state(config)
     if state.next:
         # Graph paused on an interrupt() rather than completing — surface
-        # the proposal for a human decision instead of a final reply. This
-        # is a FRESH interrupt from the run that just happened (the
-        # pre-flight check in _run_agent/_stream_agent_response catches an
-        # already-pending one before we even get here), so recording it in
-        # the audit log now is a one-time insert, not a re-insert.
+        # the proposal for a human decision instead of a final reply. Its
+        # audit row was already written by propose_itinerary_item itself,
+        # before the interrupt, so a client disconnect here can't lose it.
         fields = _pending_approval_fields(state)
-        proposed_item = fields["proposed_item"]
-        risk = fields["risk"]
-        context_note = fields["context_note"]
-
-        insert_audit_log_proposal(
-            thread_id=thread_id,
-            proposed_city=proposed_item.get("city", ""),
-            proposed_start_date=proposed_item.get("start_date", ""),
-            proposed_end_date=proposed_item.get("end_date", ""),
-            proposed_notes=proposed_item.get("notes", ""),
-            risk_level=risk.get("level", "high"),
-            risk_reasons=risk.get("reasons", []),
-            context_note=context_note,
-        )
         logger.info(
-            "itinerary_proposal_pending thread_id=%s risk=%s",
+            "itinerary_proposal_pending thread_id=%s proposal_id=%s risk=%s",
             thread_id,
-            risk.get("level"),
+            fields["proposal_id"],
+            fields["risk"].get("level"),
         )
         yield _sse_event("pending_approval", {"thread_id": thread_id, **fields})
         return
@@ -348,8 +466,10 @@ async def _stream_graph_run(
 
 
 async def _stream_agent_response(
-    request: ChatRequest,
+    request: ChatRequest, thread_id: str, user_id: int
 ) -> AsyncIterator[str]:
+    """One chat turn as SSE. The caller has already authorized `user_id` for
+    `thread_id` (see _authorized_thread_id)."""
     settings = get_settings()
 
     try:
@@ -359,6 +479,23 @@ async def _stream_agent_response(
         yield _sse_event("error", {"detail": str(exc)})
         return
 
+    lock = await _lock_thread(thread_id)
+    if lock is None:
+        yield _sse_event(
+            "error",
+            {"detail": "This conversation is already processing a message. Try again in a moment."},
+        )
+        return
+    try:
+        async for chunk in _stream_agent_turn(request, thread_id, user_id):
+            yield chunk
+    finally:
+        _unlock_thread(thread_id, lock)
+
+
+async def _stream_agent_turn(
+    request: ChatRequest, thread_id: str, user_id: int
+) -> AsyncIterator[str]:
     _log_user_message(request.message, len(request.history))
 
     agent = await get_agent()
@@ -366,15 +503,8 @@ async def _stream_agent_response(
     # once (e.g. crypto.randomUUID() at chat-session start) and resends it
     # every turn, so this thread_id is stable across the whole conversation —
     # required for a pending itinerary proposal to still be there when
-    # /approve is called later. Falls back to a one-off id for clients that
-    # don't send one yet, which still works for a single turn but can't be
-    # resumed by a later /approve call with a different id.
-    thread_id = request.conversation_id or str(uuid.uuid4())
-    if not request.conversation_id:
-        logger.info(
-            "chat_stream_no_conversation_id thread_id=%s", thread_id
-        )
-    config = {"configurable": {"thread_id": thread_id}}
+    # /approve is called later.
+    config = _graph_config(thread_id, user_id)
 
     pending = await agent.aget_state(config)
     if pending.next:
@@ -404,42 +534,140 @@ async def _stream_agent_response(
         yield chunk
 
 
-async def _stream_approval_resume(request: ApproveRequest) -> AsyncIterator[str]:
-    settings = get_settings()
+async def _stream_approval_resume(
+    proposal_id: str, decision: str, thread_id: str, user_id: int
+) -> AsyncIterator[str]:
+    """Resume the graph with a decision the caller has ALREADY claimed or is
+    re-driving (see /approve). Nothing here re-checks ownership.
 
-    try:
-        settings.require_groq_key()
-    except RuntimeError as exc:
-        logger.error("approve_failed error=%s", exc)
-        yield _sse_event("error", {"detail": str(exc)})
-        return
-
+    The resume is keyed by the proposal's interrupt id, so it reaches only
+    that proposal even when others are pending. It carries no edited values:
+    the tool applies the decision recorded at claim time.
+    """
     agent = await get_agent()
-    config = {"configurable": {"thread_id": request.thread_id}}
-
-    resume_value: dict[str, Any] = {"decision": request.decision}
-    if request.decision == "edit" and request.edited_item is not None:
-        resume_value["edited_item"] = request.edited_item.model_dump()
+    config = _graph_config(thread_id, user_id)
 
     logger.info(
-        "itinerary_decision_received thread_id=%s decision=%s",
-        request.thread_id,
-        request.decision,
+        "itinerary_decision_received thread_id=%s proposal_id=%s decision=%s",
+        thread_id,
+        proposal_id,
+        decision,
     )
 
     yield _sse_event("status", {"message": DEFAULT_STATUS_MESSAGE})
 
+    pending = _pending_interrupt_for(await agent.aget_state(config), proposal_id)
+    if pending is None:
+        # Re-checked here because /approve's own check happened before an
+        # await. Resuming a key that isn't pending would do nothing useful.
+        yield _sse_event(
+            "error", {"detail": "This proposal is no longer awaiting a decision."}
+        )
+        return
+
     def build_history(final_messages: list, _reply: str) -> list[ChatMessage]:
         return _messages_to_chat_history(final_messages)
 
+    resume = {pending.id: {"decision": decision, "proposal_id": proposal_id}}
     async for chunk in _stream_graph_run(
         agent,
-        Command(resume=resume_value),
+        Command(resume=resume),
         config,
-        request.thread_id,
+        thread_id,
         build_history,
+        sanitize_errors=True,
     ):
         yield chunk
+
+
+def _approval_error_detail(error_id: str) -> str:
+    """What a client sees when applying a decision fails. Deliberately no
+    exception text (database paths, SQL, internal ids); the server log has it
+    under the same reference."""
+    return (
+        "Your decision could not be completed because of an internal error. "
+        f"Retry the same decision to finish it. (reference {error_id})"
+    )
+
+
+def _start_approval_run(
+    proposal_id: str, decision: str, thread_id: str, user_id: int
+) -> _ApprovalRun:
+    """Apply a decision in a background task and register it.
+
+    The task is independent of any HTTP connection: if the client goes away
+    the run still finishes (finalizes and checkpoints), the client just stops
+    receiving events. Callers must not await between their checks of
+    _approval_runs/_approval_threads and this call.
+    """
+    run = _ApprovalRun(proposal_id=proposal_id, thread_id=thread_id)
+
+    async def drive() -> None:
+        try:
+            async for chunk in _stream_approval_resume(proposal_id, decision, thread_id, user_id):
+                run.events.append(chunk)
+                run.changed.set()
+        except Exception as exc:  # _stream_graph_run reports graph errors itself
+            error_id = uuid.uuid4().hex[:12]
+            logger.error(
+                "approval_run_failed proposal_id=%s error_id=%s error=%s",
+                proposal_id,
+                error_id,
+                exc,
+                exc_info=True,
+            )
+            run.events.append(_sse_event("error", {"detail": _approval_error_detail(error_id)}))
+        finally:
+            run.finished = True
+            run.changed.set()
+            if _approval_runs.get(proposal_id) is run:
+                del _approval_runs[proposal_id]
+            if _approval_threads.get(thread_id) == proposal_id:
+                del _approval_threads[thread_id]
+
+    run.task = asyncio.create_task(drive())
+    _approval_runs[proposal_id] = run
+    _approval_threads[thread_id] = proposal_id
+    return run
+
+
+async def _relay_approval_events(run: _ApprovalRun) -> AsyncIterator[str]:
+    """Stream a run's events to one client. Cancelling this (client
+    disconnect) leaves the run itself untouched."""
+    sent = 0
+    while True:
+        while sent < len(run.events):
+            yield run.events[sent]
+            sent += 1
+        if run.finished:
+            return
+        run.changed.clear()
+        if sent == len(run.events) and not run.finished:
+            await run.changed.wait()
+
+
+def _require_recorded_decision(proposal: dict, request: ApproveRequest) -> None:
+    """A retry may only re-apply the decision that was already recorded."""
+    if proposal["status"] == "decided":
+        same = proposal["human_decision"] == HUMAN_DECISION_LABELS[request.decision]
+    else:
+        same = proposal["claimed_decision"] == request.decision
+    if same and request.decision == "edit":
+        # claimed_payload is recorded at claim time and kept once decided, so
+        # this also holds for a decided edit being re-driven.
+        same = json.loads(proposal["claimed_payload"] or "null") == request.edited_item.model_dump()
+    if not same:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "A different decision is already recorded for this proposal; "
+                "only the same decision can be retried."
+            ),
+        )
+
+
+def _no_store(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
 
 
 @app.get("/health")
@@ -447,10 +675,41 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.post("/auth/login", response_model=SessionInfo)
+def login(body: LoginRequest, request: Request, response: Response) -> SessionInfo:
+    user_id = authenticate(body.username, body.password)
+    if user_id is None:
+        logger.warning("login_failed username=%s", body.username)
+        raise HTTPException(status_code=401, detail="Invalid username or password.")
+    token, csrf_token = create_session(user_id)
+    set_session_cookie(response, request, token)
+    _no_store(response)
+    logger.info("login_succeeded user_id=%s", user_id)
+    return SessionInfo(username=body.username, csrf_token=csrf_token)
+
+
+@app.post("/auth/logout", status_code=204)
+def logout(
+    request: Request,
+    response: Response,
+    user: AuthenticatedUser = Depends(csrf_protected_user),
+) -> Response:
+    revoke_session(user.token_hash)
+    clear_session_cookie(response, request)
+    response.status_code = 204
+    return response
+
+
+@app.get("/auth/me", response_model=SessionInfo)
+def me(response: Response, user: AuthenticatedUser = Depends(current_user)) -> SessionInfo:
+    _no_store(response)
+    return SessionInfo(username=user.username, csrf_token=user.csrf_token)
+
+
 @app.get("/audit-log", response_model=list[AuditLogEntry])
-async def audit_log() -> list[AuditLogEntry]:
+def audit_log(user: AuthenticatedUser = Depends(current_user)) -> list[AuditLogEntry]:
     entries = []
-    for row in list_audit_log(limit=50):
+    for row in list_audit_log(user.id, limit=50):
         try:
             row["risk_reasons"] = (
                 json.loads(row["risk_reasons"]) if row["risk_reasons"] else []
@@ -462,7 +721,9 @@ async def audit_log() -> list[AuditLogEntry]:
 
 
 @app.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest) -> ChatResponse:
+async def chat(
+    request: ChatRequest, user: AuthenticatedUser = Depends(csrf_protected_user)
+) -> ChatResponse:
     settings = get_settings()
 
     try:
@@ -471,10 +732,17 @@ async def chat(request: ChatRequest) -> ChatResponse:
         logger.error("chat_failed error=%s", exc)
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+    thread_id = _authorized_thread_id(request, user)
+    lock = await _lock_thread(thread_id)
+    if lock is None:
+        raise HTTPException(
+            status_code=409, detail="This conversation is already processing a message."
+        )
+
     _log_user_message(request.message, len(request.history))
 
     try:
-        reply = await _run_agent(request)
+        reply = await _run_agent(request, thread_id, user.id)
     except Exception as exc:
         logger.error(
             "chat_failed message=%s error=%s",
@@ -486,6 +754,8 @@ async def chat(request: ChatRequest) -> ChatResponse:
             status_code=502,
             detail=f"Agent failed to generate a response: {exc}",
         ) from exc
+    finally:
+        _unlock_thread(thread_id, lock)
 
     _log_assistant_response(reply)
     updated_history = _build_updated_history(request, reply)
@@ -494,9 +764,12 @@ async def chat(request: ChatRequest) -> ChatResponse:
 
 
 @app.post("/chat/stream")
-async def chat_stream(request: ChatRequest) -> StreamingResponse:
+async def chat_stream(
+    request: ChatRequest, user: AuthenticatedUser = Depends(csrf_protected_user)
+) -> StreamingResponse:
+    thread_id = _authorized_thread_id(request, user)
     return StreamingResponse(
-        _stream_agent_response(request),
+        _stream_agent_response(request, thread_id, user.id),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -507,15 +780,133 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
 
 
 @app.post("/approve")
-async def approve(request: ApproveRequest) -> StreamingResponse:
+async def approve(
+    request: ApproveRequest, user: AuthenticatedUser = Depends(csrf_protected_user)
+) -> StreamingResponse:
+    """Decide one proposal, at most once — or safely retry that same decision.
+
+    A fresh decision: every check that can fail runs BEFORE the claim, and
+    the claim (db.claim_proposal) lets exactly one request through.
+
+    A retry of the recorded decision re-drives it when nothing is driving it
+    any more (see the 'deciding' and 'decided' branches below). Recovery is
+    based on what this process knows is running, never on elapsed time, and
+    finalization stays exactly-once in the database, so a re-drive can't write
+    twice and reports the outcome actually recorded.
+
+    The decision is applied by a background task (_start_approval_run), so a
+    client disconnect can't interrupt it halfway.
+    """
     if request.decision == "edit" and request.edited_item is None:
         raise HTTPException(
             status_code=422,
             detail="edited_item is required when decision is 'edit'.",
         )
 
+    proposal = get_proposal(request.proposal_id)
+    if proposal is None or proposal["owner_user_id"] != user.id:
+        # Same answer for "doesn't exist" and "isn't yours".
+        logger.warning(
+            "approve_denied proposal_id=%s user_id=%s", request.proposal_id, user.id
+        )
+        raise HTTPException(status_code=404, detail="Proposal not found.")
+
+    if request.decision == "edit":
+        try:
+            normalize_edited_item(
+                request.edited_item.model_dump(),
+                proposal["proposed_city"],
+                proposal["proposed_start_date"],
+                proposal["proposed_end_date"],
+                proposal["proposed_notes"] or "",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    if proposal["status"] not in ("pending", "deciding", "decided"):
+        raise HTTPException(
+            status_code=409, detail=f"This proposal is already {proposal['status']}."
+        )
+
+    try:
+        get_settings().require_groq_key()
+    except RuntimeError as exc:
+        logger.error("approve_failed error=%s", exc)
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    # Bind the decision to the action the user was shown: this exact proposal
+    # must have a pending interrupt in its conversation.
+    thread_id = proposal["thread_id"]
+    agent = await get_agent()
+    state = await agent.aget_state(_graph_config(thread_id, user.id))
+    interrupt_pending = _pending_interrupt_for(state, request.proposal_id) is not None
+
+    # ---- No awaits from here to _start_approval_run: the in-process run
+    # ---- registry checks and the claim below must not interleave.
+    proposal = get_proposal(request.proposal_id)  # re-read after the await
+    status = proposal["status"]
+    if not interrupt_pending:
+        detail = (
+            "This proposal is not awaiting a decision in its conversation."
+            if status == "pending"
+            else f"This proposal is already {status}."
+        )
+        raise HTTPException(status_code=409, detail=detail)
+    if request.proposal_id in _approval_runs:
+        raise HTTPException(
+            status_code=409,
+            detail="This decision is still being processed. Try again shortly.",
+        )
+    if thread_id in _approval_threads:
+        raise HTTPException(
+            status_code=409,
+            detail="Another decision in this conversation is still being processed.",
+        )
+
+    payload = request.edited_item.model_dump() if request.decision == "edit" else None
+    if status == "pending":
+        if not claim_proposal(request.proposal_id, user.id, request.decision, payload, INSTANCE_ID):
+            logger.info(
+                "approve_conflict proposal_id=%s user_id=%s", request.proposal_id, user.id
+            )
+            raise HTTPException(
+                status_code=409, detail="This proposal has already been decided."
+            )
+    elif status == "deciding":
+        # Claimed, never finalized (finalization is atomic, so nothing was
+        # written), and nothing in this process is driving it (checked
+        # above). Either this process's run ended without finalizing — a
+        # failed run keeps its interrupt pending — or a previous backend
+        # process claimed it and is gone. Re-drive the RECORDED decision.
+        _require_recorded_decision(proposal, request)
+        if not reclaim_for_redrive(
+            request.proposal_id, user.id, INSTANCE_ID, proposal["claim_attempt"]
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This decision is already being recovered. Try again shortly.",
+            )
+        logger.warning(
+            "approval_redrive proposal_id=%s previous_instance=%s attempt=%s",
+            request.proposal_id,
+            proposal["claim_instance"],
+            proposal["claim_attempt"] + 1,
+        )
+    else:  # decided, but its interrupt is still pending
+        # Finalization committed and then the run died before LangGraph saved
+        # the checkpoint. Re-driving only lets the conversation catch up: the
+        # tool finds the proposal already decided, writes nothing, and reports
+        # the recorded outcome.
+        _require_recorded_decision(proposal, request)
+        logger.warning(
+            "approval_redrive_decided proposal_id=%s previous_instance=%s",
+            request.proposal_id,
+            proposal["claim_instance"],
+        )
+
+    run = _start_approval_run(request.proposal_id, request.decision, thread_id, user.id)
     return StreamingResponse(
-        _stream_approval_resume(request),
+        _relay_approval_events(run),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

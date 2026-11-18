@@ -39,7 +39,7 @@ class OverlapRuleTests(unittest.TestCase):
     def _assess(self, new_city, existing_city, new=(10, 15), existing=(12, 18)):
         items = [{"id": 1, "city": existing_city, "start_date": _iso(existing[0]), "end_date": _iso(existing[1])}]
         with mock.patch.object(risk, "list_itinerary_items", return_value=items):
-            return risk.assess_itinerary_risk(new_city, _iso(new[0]), _iso(new[1]))
+            return risk.assess_itinerary_risk(new_city, _iso(new[0]), _iso(new[1]), user_id=1)
 
     def test_overlap_exact_same_spelling(self):
         res = self._assess("Lisbon", "Lisbon")

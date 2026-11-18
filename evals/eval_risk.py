@@ -45,16 +45,20 @@ def prf(tp: int, fp: int, fn: int) -> dict:
 
 def run_risk(db, risk, today: date) -> tuple[list[dict], dict]:
     cases = json.loads((common.EVALS / "risk_cases.json").read_text())["cases"]
+    # The overlap rule is per-user; seed and assess as one user. itinerary_items
+    # has no foreign key on user_id, so no users row is needed.
+    eval_user_id = 1
     rows = []
     for c in cases:
         with db.get_connection() as conn:
             conn.execute("DELETE FROM itinerary_items")
         for e in c.get("existing", []):
             s = today + timedelta(days=e["start_offset_days"])
-            db.insert_itinerary_item(e["city"], s.isoformat(), (s + timedelta(days=e["nights_days"])).isoformat(), "")
+            db.insert_itinerary_item(e["city"], s.isoformat(), (s + timedelta(days=e["nights_days"])).isoformat(), "",
+                                     user_id=eval_user_id)
         start = today + timedelta(days=c["start_offset_days"])
         end = start + timedelta(days=c["nights_days"])
-        res = risk.assess_itinerary_risk(c["city"], start.isoformat(), end.isoformat())
+        res = risk.assess_itinerary_risk(c["city"], start.isoformat(), end.isoformat(), user_id=eval_user_id)
         got = fired_rules(res["reasons"])
         exp = sorted(c["rules"])
         rows.append({"id": c["id"], "group": c["group"], "adversarial": c.get("adversarial"), "city": c["city"],

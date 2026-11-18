@@ -50,13 +50,22 @@ class RiskAssessment(BaseModel):
 
 class PendingApproval(BaseModel):
     thread_id: str
+    proposal_id: str
     proposed_item: ItineraryItemPayload
     risk: RiskAssessment
     context_note: str
 
 
 class ApproveRequest(BaseModel):
-    thread_id: str = Field(..., min_length=1)
+    proposal_id: str = Field(
+        ...,
+        min_length=1,
+        description=(
+            "The proposal_id from the pending_approval event. Identifies the "
+            "exact proposal being decided; its conversation is looked up "
+            "server-side and must belong to the signed-in user."
+        ),
+    )
     decision: Literal["approve", "edit", "reject"]
     edited_item: ItineraryItemPayload | None = Field(
         default=None,
@@ -64,8 +73,20 @@ class ApproveRequest(BaseModel):
     )
 
 
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=1, max_length=256)
+
+
+class SessionInfo(BaseModel):
+    username: str
+    csrf_token: str
+
+
 class AuditLogEntry(BaseModel):
     id: int
+    proposal_id: str | None = None
+    status: str
     thread_id: str
     proposed_city: str
     proposed_start_date: str

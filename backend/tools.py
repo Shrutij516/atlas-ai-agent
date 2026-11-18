@@ -2,20 +2,65 @@ from __future__ import annotations
 
 import calendar
 import json
+import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any
 
 import httpx
 from dateutil import parser as date_parser
 from langchain_core.runnables import RunnableConfig
-from langchain_core.tools import StructuredTool
+from langchain_core.tools import InjectedToolCallId, StructuredTool
 from langchain_groq import ChatGroq
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from config import get_settings
-from db import insert_itinerary_item, update_audit_log_decision
+from db import finalize_proposal, get_proposal, insert_proposal
+from langgraph.prebuilt.tool_node import TOOL_CALL_ERROR_TEMPLATE
 from risk import assess_itinerary_risk
+
+# Fixed namespace for uuid5 proposal ids. Changing it would change every
+# future proposal id, never existing ones (they're stored).
+PROPOSAL_ID_NAMESPACE = uuid.UUID("6f1d3c2a-8b4e-4f7a-9c1d-2e5b7a9f0c13")
+
+
+def proposal_id_for(thread_id: str, checkpoint_ns: str, tool_call_id: str) -> str:
+    """Stable, unique id for one itinerary proposal.
+
+    All three inputs survive interrupt/resume unchanged, so the re-run of the
+    tool body on resume derives the same id the first run did:
+      - thread_id is the checkpointer key;
+      - checkpoint_ns names this exact tool task (parent node task id + the
+        ToolNode task id). LangGraph derives task ids from the checkpoint and
+        step, so a resume re-executes the same task with the same namespace,
+        while every new turn or step gets a new one;
+      - tool_call_id comes from the checkpointed AIMessage.
+    checkpoint_ns is what keeps ids unique when a model provider reuses tool
+    call ids across turns (e.g. "call_0" every time).
+    """
+    return str(uuid.uuid5(PROPOSAL_ID_NAMESPACE, f"{thread_id}|{checkpoint_ns}|{tool_call_id}"))
+
+
+class ApprovalFinalizationError(RuntimeError):
+    """A resumed proposal could not be finalized.
+
+    Deliberately NOT turned into a ToolMessage (see itinerary_tool_error_handler):
+    it propagates and fails the run, so LangGraph keeps the interrupt pending
+    and the claimed decision can be re-driven, instead of the conversation
+    moving on past a proposal that was never decided in the database.
+    """
+
+
+def itinerary_tool_error_handler(e: Exception) -> str:
+    """ToolNode error handler for the itinerary agent.
+
+    Same message as ToolNode's default for every error (so the model can
+    still correct bad arguments), except ApprovalFinalizationError, which is
+    re-raised out of the ToolNode.
+    """
+    if isinstance(e, ApprovalFinalizationError):
+        raise e
+    return TOOL_CALL_ERROR_TEMPLATE.format(error=repr(e))
 
 
 def _call_mcp(path: str, params: dict[str, Any]) -> str:
@@ -206,6 +251,11 @@ class ProposeItineraryItemInput(BaseModel):
         default="",
         description="Optional notes about this itinerary item",
     )
+    # Filled in by ToolNode from the model's tool call, never by the model:
+    # langchain_core leaves InjectedToolCallId fields out of the schema the
+    # LLM sees (tool_call_schema) and injects the call's id when the tool is
+    # invoked with a ToolCall. Used to derive a stable proposal id.
+    tool_call_id: Annotated[str, InjectedToolCallId]
 
     @field_validator("city", mode="before")
     @classmethod
@@ -293,10 +343,38 @@ def _generate_context_note(
         return f"Context note unavailable: {exc}"
 
 
+def normalize_edited_item(
+    edited: dict, city: str, start_date: str, end_date: str, notes: str
+) -> tuple[str, str, str, str]:
+    """Apply a human's edits over the proposed values, normalized the same way
+    as the tool's own args. Raises ValueError on an unusable city or date.
+    main.py calls this before claiming an edit, so a bad edit is rejected with
+    a 422 instead of failing after the proposal is already claimed."""
+    final_city = _normalize_text(edited.get("city", city), "city")
+    final_start = _normalize_date(edited.get("start_date", start_date), "start_date")
+    final_end = _normalize_date(edited.get("end_date", end_date), "end_date")
+    final_notes = edited.get("notes", notes) or ""
+    return final_city, final_start, final_end, final_notes
+
+
+def _decision_message(result: dict) -> str:
+    audit = result["audit"]
+    if audit["human_decision"] == "rejected":
+        return "The proposed itinerary item was declined and was not saved."
+    confirmation = (
+        f"Saved itinerary item #{result['item_id']}: {audit['final_city']} "
+        f"from {audit['final_start_date']} to {audit['final_end_date']}."
+    )
+    if audit["final_notes"]:
+        confirmation += f" Notes: {audit['final_notes']}"
+    return confirmation
+
+
 def _propose_itinerary_item(
     city: str,
     start_date: str,
     end_date: str,
+    tool_call_id: str,
     notes: str = "",
     # NOTE: must be the bare `RunnableConfig` type — not `RunnableConfig | None`
     # or `Optional[RunnableConfig]`. langchain_core's tool config-injection
@@ -308,10 +386,52 @@ def _propose_itinerary_item(
     # thread_id at runtime. Confirmed by direct reproduction.
     config: RunnableConfig = None,
 ) -> str:
-    thread_id = (config or {}).get("configurable", {}).get("thread_id", "unknown")
+    configurable = (config or {}).get("configurable", {})
+    thread_id = configurable.get("thread_id")
+    user_id = configurable.get("user_id")
+    checkpoint_ns = configurable.get("checkpoint_ns")
+    if not thread_id or user_id is None or not checkpoint_ns:
+        # Every HTTP entry point sets thread_id/user_id (main.py) and LangGraph
+        # sets checkpoint_ns for every task; refuse rather than record an
+        # ownerless or ambiguously-identified proposal.
+        raise ValueError(
+            "propose_itinerary_item needs an authenticated thread_id and user_id "
+            "and must run inside the graph."
+        )
 
-    risk = assess_itinerary_risk(city, start_date, end_date)
+    proposal_id = proposal_id_for(thread_id, checkpoint_ns, tool_call_id)
+    risk = assess_itinerary_risk(city, start_date, end_date, user_id=user_id)
     context_note = _generate_context_note(city, start_date, end_date, notes, risk)
+
+    # Recorded before the pause, so a pending proposal always has an audit
+    # row even if the client disconnects. A no-op on the resume re-run.
+    stored = insert_proposal(
+        proposal_id=proposal_id,
+        thread_id=thread_id,
+        owner_user_id=user_id,
+        proposed_city=city,
+        proposed_start_date=start_date,
+        proposed_end_date=end_date,
+        proposed_notes=notes,
+        risk_level=risk["level"],
+        risk_reasons=risk["reasons"],
+        context_note=context_note,
+    )
+    stored_key = (
+        stored["thread_id"],
+        stored["owner_user_id"],
+        stored["proposed_city"],
+        stored["proposed_start_date"],
+        stored["proposed_end_date"],
+        stored["proposed_notes"] or "",
+    )
+    if stored_key != (thread_id, user_id, city, start_date, end_date, notes):
+        # Same id, different proposal: never pause on it, or a decision about
+        # the stored proposal would be reported as this one's outcome.
+        raise ValueError(
+            "Could not register this itinerary proposal (id collision with a "
+            "different proposal); nothing was saved. Please try again."
+        )
 
     # Pauses graph execution here and surfaces this payload to the caller
     # (see main.py's pending_approval handling). Resuming via
@@ -319,6 +439,7 @@ def _propose_itinerary_item(
     # resume value returned here instead of raising again.
     decision = interrupt(
         {
+            "proposal_id": proposal_id,
             "proposed_item": {
                 "city": city,
                 "start_date": start_date,
@@ -330,42 +451,43 @@ def _propose_itinerary_item(
         }
     )
 
-    action = decision.get("decision") if isinstance(decision, dict) else None
+    # From here on, every way of NOT deciding the proposal raises
+    # ApprovalFinalizationError: it propagates out of the ToolNode, the run
+    # fails, and LangGraph keeps this interrupt pending so the recorded
+    # decision can be re-driven. Returning a message instead would let the
+    # conversation move past a proposal the database never decided.
+    if not isinstance(decision, dict) or decision.get("proposal_id") != proposal_id:
+        raise ApprovalFinalizationError(f"Resume value does not target proposal {proposal_id}.")
+    action = decision.get("decision")
 
-    if action == "approve":
-        final_city, final_start, final_end, final_notes = city, start_date, end_date, notes
-    elif action == "edit":
-        edited = decision.get("edited_item") or {}
-        final_city = _normalize_text(edited.get("city", city), "city")
-        final_start = _normalize_date(edited.get("start_date", start_date), "start_date")
-        final_end = _normalize_date(edited.get("end_date", end_date), "end_date")
-        final_notes = edited.get("notes", notes) or ""
-    else:
-        # Rejected, or any unrecognized decision — safest default is no write.
-        update_audit_log_decision(
-            thread_id=thread_id,
-            human_decision="rejected",
-            final_city=None,
-            final_start_date=None,
-            final_end_date=None,
-            final_notes=None,
-        )
-        return "The proposed itinerary item was declined and was not saved."
+    try:
+        if action == "approve":
+            result = finalize_proposal(proposal_id, "approve", city, start_date, end_date, notes)
+        elif action == "edit":
+            # The edited values are the ones recorded when the decision was
+            # claimed, so a recovery re-drive applies exactly what the human
+            # submitted.
+            claim = get_proposal(proposal_id) or {}
+            edited = json.loads(claim.get("claimed_payload") or "{}")
+            final = normalize_edited_item(edited, city, start_date, end_date, notes)
+            result = finalize_proposal(proposal_id, "edit", *final)
+        elif action == "reject":
+            result = finalize_proposal(proposal_id, "reject")
+        else:
+            raise ApprovalFinalizationError(f"Unknown decision {action!r}.")
+    except ApprovalFinalizationError:
+        raise
+    except Exception as exc:
+        raise ApprovalFinalizationError(
+            f"Could not finalize proposal {proposal_id}: {exc!r}"
+        ) from exc
 
-    row_id = insert_itinerary_item(final_city, final_start, final_end, final_notes)
-    update_audit_log_decision(
-        thread_id=thread_id,
-        human_decision="approved" if action == "approve" else "edited",
-        final_city=final_city,
-        final_start_date=final_start,
-        final_end_date=final_end,
-        final_notes=final_notes,
-    )
-
-    confirmation = f"Saved itinerary item #{row_id}: {final_city} from {final_start} to {final_end}."
-    if final_notes:
-        confirmation += f" Notes: {final_notes}"
-    return confirmation
+    # finalize_proposal is the only write, and the database makes it
+    # exactly-once: a duplicate or recovery resume gets "already_decided",
+    # writes nothing, and reports the recorded outcome.
+    if result["outcome"] == "not_claimed":
+        raise ApprovalFinalizationError(f"Proposal {proposal_id} was not claimed for a decision.")
+    return _decision_message(result)
 
 
 current_weather = StructuredTool.from_function(

@@ -28,12 +28,13 @@ from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import auth  # noqa: E402
 import db  # noqa: E402
 import graph  # noqa: E402
 import main  # noqa: E402
 import tools  # noqa: E402
 from prompts import SYSTEM_PROMPT  # noqa: E402
-from schemas import ApproveRequest, ChatMessage, ChatRequest  # noqa: E402
+from schemas import ChatMessage, ChatRequest  # noqa: E402
 
 
 class Script:
@@ -118,7 +119,7 @@ async def harness(tmp_path, monkeypatch):
     monkeypatch.setattr(tools, "_call_mcp", lambda path, params: f"{path} data for {params}")
 
     real_assess = tools.assess_itinerary_risk
-    real_insert = tools.insert_itinerary_item
+    real_finalize = tools.finalize_proposal
 
     def counting_assess(*args, **kwargs):
         calls["tool_body"] += 1  # first statement of _propose_itinerary_item's body
@@ -128,13 +129,16 @@ async def harness(tmp_path, monkeypatch):
         calls["context_note"] += 1
         return "fake context note"
 
-    def counting_insert(*args, **kwargs):
-        calls["insert_itinerary_item"] += 1
-        return real_insert(*args, **kwargs)
+    def counting_finalize(*args, **kwargs):
+        # The tool's only itinerary write; count calls that actually inserted.
+        result = real_finalize(*args, **kwargs)
+        if result["outcome"] == "finalized" and result["item_id"] is not None:
+            calls["insert_itinerary_item"] += 1
+        return result
 
     monkeypatch.setattr(tools, "assess_itinerary_risk", counting_assess)
     monkeypatch.setattr(tools, "_generate_context_note", counting_context_note)
-    monkeypatch.setattr(tools, "insert_itinerary_item", counting_insert)
+    monkeypatch.setattr(tools, "finalize_proposal", counting_finalize)
 
     conn = await aiosqlite.connect(db.DB_PATH)
     checkpointer = AsyncSqliteSaver(conn)
@@ -147,7 +151,8 @@ async def harness(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "get_agent", get_agent)
     monkeypatch.setattr(main, "get_settings", lambda: SimpleNamespace(require_groq_key=lambda: "test"))
 
-    yield SimpleNamespace(script=script, calls=calls, graph=compiled)
+    user_id = auth.create_user("alice", "alice-password-1")
+    yield SimpleNamespace(script=script, calls=calls, graph=compiled, user_id=user_id)
     await conn.close()
 
 
@@ -163,9 +168,23 @@ async def _chat(h, thread_id: str, message: str, history: list[ChatMessage], rou
     """One turn the way the frontend sends it: full client history every time."""
     h.script.routes.append(routes)
     request = ChatRequest(message=message, history=history, conversation_id=thread_id)
-    events = await _collect(main._stream_agent_response(request))
+    assert db.claim_thread(thread_id, h.user_id)
+    events = await _collect(main._stream_agent_response(request, thread_id, h.user_id))
     final_event, payload = events[-1]
     return final_event, payload
+
+
+async def _pending_proposal_id(h, thread_id: str) -> str:
+    state = await h.graph.aget_state({"configurable": {"thread_id": thread_id}})
+    return state.interrupts[0].value["proposal_id"]
+
+
+async def _approve(h, thread_id: str, decision: str, edited_item=None):
+    """What /approve does after its checks: claim, then resume."""
+    proposal_id = await _pending_proposal_id(h, thread_id)
+    payload = edited_item.model_dump() if edited_item is not None else None
+    assert db.claim_proposal(proposal_id, h.user_id, decision, payload, main.INSTANCE_ID)
+    return await _collect(main._stream_approval_resume(proposal_id, decision, thread_id, h.user_id))
 
 
 async def _checkpoint_messages(h, thread_id: str) -> list[BaseMessage]:
@@ -246,13 +265,13 @@ async def test_new_thread_is_seeded_from_client_history(harness):
 async def test_non_streaming_chat_endpoint_also_avoids_duplicates(harness):
     harness.script.routes.extend([[], []])
     first = ChatRequest(message="hi", history=[], conversation_id="t-chat")
-    reply = await main._run_agent(first)
+    reply = await main._run_agent(first, "t-chat", harness.user_id)
     second = ChatRequest(
         message="hello again",
         history=[ChatMessage(role="user", content="hi"), ChatMessage(role="assistant", content=reply)],
         conversation_id="t-chat",
     )
-    await main._run_agent(second)
+    await main._run_agent(second, "t-chat", harness.user_id)
     assert len(await _checkpoint_messages(harness, "t-chat")) == 4
 
 
@@ -266,9 +285,7 @@ async def test_approve_resume_writes_once_and_keeps_history_clean(harness):
     assert harness.calls == {"tool_body": 1, "context_note": 1, "insert_itinerary_item": 0}
     assert harness.script.llm_calls == {"supervisor": 1, "itinerary": 1}
 
-    events = await _collect(
-        main._stream_approval_resume(ApproveRequest(thread_id="t-hitl", decision="approve"))
-    )
+    events = await _approve(harness, "t-hitl", "approve")
     final, payload = events[-1]
     assert final == "done"
 
@@ -281,7 +298,7 @@ async def test_approve_resume_writes_once_and_keeps_history_clean(harness):
     assert "Saved itinerary item #1: Lisbon from 2030-05-10 to 2030-05-13." in harness.script.aggregator_findings[0]
 
     assert len(db.list_itinerary_items()) == 1
-    audit = db.list_audit_log()
+    audit = db.list_audit_log(harness.user_id)
     assert len(audit) == 1 and audit[0]["human_decision"] == "approved"
 
     assert len(await _checkpoint_messages(harness, "t-hitl")) == 2

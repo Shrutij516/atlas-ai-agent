@@ -82,13 +82,13 @@ def _iso(offset_days: int) -> str:
 
 
 def test_overlap_lisbon_portugal_vs_lisbon_is_flagged(temp_db):
-    temp_db.insert_itinerary_item("Lisbon", _iso(30), _iso(35))
-    result = risk.assess_itinerary_risk("Lisbon, Portugal", _iso(32), _iso(36))
+    temp_db.insert_itinerary_item("Lisbon", _iso(30), _iso(35), user_id=1)
+    result = risk.assess_itinerary_risk("Lisbon, Portugal", _iso(32), _iso(36), user_id=1)
     assert result["level"] == "medium"
     assert any("Overlaps an existing Lisbon trip" in r for r in result["reasons"])
 
 
 def test_lisbon_vs_porto_same_dates_is_not_flagged(temp_db):
-    temp_db.insert_itinerary_item("Lisbon", _iso(30), _iso(35))
-    result = risk.assess_itinerary_risk("Porto", _iso(30), _iso(35))
+    temp_db.insert_itinerary_item("Lisbon", _iso(30), _iso(35), user_id=1)
+    result = risk.assess_itinerary_risk("Porto", _iso(30), _iso(35), user_id=1)
     assert result == {"level": "low", "reasons": []}

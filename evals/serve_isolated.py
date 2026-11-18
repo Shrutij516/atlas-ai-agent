@@ -20,4 +20,11 @@ print(f"isolated DB: {db_path}", flush=True)
 import uvicorn  # noqa: E402
 import main  # noqa: E402  (backend/main.py; imports the already-patched graph/tools)
 
+# The API requires a signed-in user. eval_hitl.py passes a throwaway account
+# for this isolated DB through the environment.
+if os.environ.get("EVAL_USERNAME"):
+    import auth  # noqa: E402
+
+    auth.create_user(os.environ["EVAL_USERNAME"], os.environ["EVAL_PASSWORD"])
+
 uvicorn.run(main.app, host="127.0.0.1", port=int(os.environ.get("EVAL_PORT", "18765")), log_level="warning")

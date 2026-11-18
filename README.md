@@ -163,6 +163,57 @@ POST /chat/stream                                    POST /approve
 
 **Note:** while a proposal is pending on a given `conversation_id`, sending another chat message on that same conversation is blocked (the backend re-surfaces the same pending card) rather than silently abandoning the paused proposal — resolve it first via approve/edit/reject.
 
+### Authentication and approval integrity
+
+Every endpoint except `/health` and `/auth/login` requires a signed-in user (`backend/auth.py`, stdlib only):
+
+- **Accounts** are created from the command line, never over HTTP: `cd backend && python auth.py create-user alice` (Docker: `docker compose exec backend python auth.py create-user alice`). Passwords are hashed with scrypt and a per-user salt.
+- **Sessions** are a random token in an `HttpOnly`, `SameSite=Strict` cookie. Only its SHA-256 hash is stored, with an absolute expiry (`ATLAS_SESSION_TTL_SECONDS`, default 12 h) checked on every request. The cookie gets the `Secure` flag when the request arrives over HTTPS or `ATLAS_COOKIE_SECURE=true` (set this when TLS terminates in front of nginx). `POST /auth/logout` deletes the session.
+- **CSRF**: every state-changing request (`/chat`, `/chat/stream`, `/approve`, `/auth/logout`) must send the session's token in an `X-CSRF-Token` header. The token comes from `/auth/login` or `/auth/me` and is held in page memory only.
+- **Ownership**: a conversation (`conversation_id`) belongs to whoever uses it first. Another user's conversation or proposal returns `404`. `GET /audit-log` returns only the caller's proposals. The risk overlap rule only compares a user's own trips.
+- **CORS** is off by default, since nginx serves the UI same-origin. To allow another origin, list it in `ATLAS_CORS_ORIGINS`.
+
+Each proposal has a stable, unique **`proposal_id`**: `uuid5(thread_id | checkpoint_ns | tool_call_id)`.
+- The tool call id is injected by LangGraph's ToolNode (`InjectedToolCallId`).
+- `checkpoint_ns` names the exact tool task. LangGraph derives it from the checkpoint and step, so a resume re-runs the tool body with the same namespace and the same id, while every new turn gets a new one. That keeps ids unique even when a model provider reuses tool-call ids such as `call_0`.
+- If two different proposals ever did derive the same id, the tool refuses to pause on the second one rather than reuse the first one's decision.
+
+`POST /approve` takes `proposal_id`, not `thread_id`:
+
+1. The proposal's audit row (status `pending`) is written by the tool **before** `interrupt()`.
+2. `/approve` checks ownership, the edit's values, and that this proposal has a pending interrupt in its conversation. It then **claims** the proposal with one conditional `UPDATE … SET status='deciding' WHERE status='pending'`, recording the decision and any edited values. Only one concurrent request can win; the others get `409` and never resume the graph. Only one decision per conversation runs at a time.
+3. The decision is applied by a **background task**, not by the HTTP request. The resume is keyed by the proposal's interrupt id, so it reaches exactly that proposal even when the model proposed several items in one turn; those are then decided one at a time. If the client disconnects, the task still finishes; the client just stops receiving events.
+4. The resumed tool **finalizes** in one SQLite transaction: audit row → `decided` plus, for approve/edit, the itinerary insert. The database enforces exactly-once on its own, without the claim, the in-process checks or the HTTP layer:
+   - a unique index on `itinerary_items.proposal_id`;
+   - a trigger that only allows an item for a proposal already decided as approved/edited;
+   - triggers that freeze decided rows and only allow `pending → deciding → decided`.
+
+   If finalization fails, the run fails **without** consuming the interrupt, so the proposal can still be completed.
+
+#### Recovering an interrupted decision
+
+Retry `POST /approve` with the **same** decision (and the same edited values). A different decision gets `409`: once claimed, the human's decision is final. Recovery depends only on what is known to be running, **never on elapsed time**:
+
+| State | Retry does |
+|---|---|
+| `deciding`, and this process is still applying it | `409` "still being processed", however old the claim is |
+| `deciding`, nothing in this process is applying it (the run failed, e.g. a database error, or a previous backend process claimed it and is gone) | Atomically takes over (compare-and-set on `claim_attempt`) and re-applies the recorded decision. Finalization was atomic, so nothing had been written; it's written now, once. |
+| `decided` but its interrupt is still pending (the process died after the commit, before LangGraph saved the checkpoint) | Lets the conversation catch up. The tool finds the proposal already decided, writes nothing, and reports the recorded outcome. |
+| `decided` with no pending interrupt | `409` "already decided" |
+
+This assumes a single backend process (SQLite, one uvicorn worker), as the deployment already requires. The approval card in the UI re-enables its buttons after an error, so the user can retry from there. After a page reload, the UI starts a new conversation, so recovering a proposal from an older conversation needs a direct `POST /approve` with its `proposal_id`, which is listed in `/audit-log`.
+
+To give up on a `deciding` proposal instead: stop the backend, confirm `SELECT * FROM itinerary_items WHERE proposal_id = '<id>'` is empty, then run `UPDATE audit_log SET status = 'abandoned' WHERE proposal_id = '<id>' AND status = 'deciding'`.
+
+#### Upgrading an existing `atlas.db`
+
+`init_db()` migrates in place on startup by adding columns, tables, indexes and triggers; nothing is dropped.
+- Rows created before this change become `status = 'legacy'` with no owner: no user can see or decide them, and they can't be changed.
+- Proposals that were pending before the upgrade have no `proposal_id` and can't be approved.
+- **Conversations from before the upgrade belong to no one, and nobody can claim them.** A conversation id that already has checkpoint data or a legacy audit row, but no owner, returns `404` to every user, so knowing an old id doesn't expose its messages. To hand one to a user deliberately: `INSERT INTO threads (thread_id, owner_user_id, created_at) VALUES ('<thread_id>', <user_id>, datetime('now'))`.
+
+For a clean start, delete `atlas.db` (Docker: `docker compose down -v`).
+
 ### Date handling
 
 `propose_itinerary_item` normalizes dates to ISO `YYYY-MM-DD` (`tools._normalize_date`) before the risk check. A year-less date such as `May 5` resolves to its next upcoming occurrence. **A year-less `Feb 29` is intentionally rejected** with an error asking for an explicit year (`Feb 29, 2028` is accepted): which leap year was meant is ambiguous, so the agent is made to ask instead of guessing. This behavior is pinned by `backend/tests/test_dates.py`.
@@ -202,6 +253,7 @@ uvicorn main:app --reload --port 8001
 cd backend
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+python auth.py create-user alice   # prompts for a password (min 10 chars)
 uvicorn main:app --reload --port 8000
 
 # 5. Start frontend (terminal 3)
@@ -360,11 +412,16 @@ Backend endpoints:
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /health` | Health check |
-| `POST /chat` | Synchronous chat (JSON response) |
-| `POST /chat/stream` | Streaming chat with tool status events (used by frontend) |
-| `POST /approve` | Resolve a pending itinerary proposal — `{thread_id, decision: "approve"\|"edit"\|"reject", edited_item?}`, streamed like `/chat/stream` |
-| `GET /audit-log` | Most recent itinerary proposals/decisions (capped at 50), most recent first |
+| `GET /health` | Health check (public) |
+| `POST /auth/login` | `{username, password}` → session cookie + `{username, csrf_token}` (public) |
+| `POST /auth/logout` | End the session (CSRF token required) |
+| `GET /auth/me` | Current user and CSRF token |
+| `POST /chat` | Synchronous chat (JSON response; CSRF token required) |
+| `POST /chat/stream` | Streaming chat with tool status events (used by frontend; CSRF token required) |
+| `POST /approve` | Resolve a pending itinerary proposal — `{proposal_id, decision: "approve"\|"edit"\|"reject", edited_item?}`, streamed like `/chat/stream`; `404` if not yours, `409` if already claimed/decided (CSRF token required) |
+| `GET /audit-log` | The caller's most recent itinerary proposals/decisions (capped at 50), most recent first |
+
+All endpoints except `/health` and `/auth/login` need a signed-in user; see [Authentication and approval integrity](#authentication-and-approval-integrity).
 
 ### Terminal 3 — Frontend (start last)
 
@@ -465,7 +522,7 @@ For production, containerize each service and orchestrate them with Docker Compo
     Internet / users
 ```
 
-nginx (`frontend/nginx.conf`) proxies every backend route the frontend calls, not just chat: `/chat/stream` and `/approve` are both SSE (buffering/caching off, `Connection ""`, a long `proxy_read_timeout`, since both stream status events before a final result), while `/chat`, `/audit-log`, and `/health` are plain request/response proxies.
+nginx (`frontend/nginx.conf`) proxies every backend route the frontend calls, not just chat: `/chat/stream` and `/approve` are both SSE (buffering/caching off, `Connection ""`, a long `proxy_read_timeout`, since both stream status events before a final result), while `/chat`, `/audit-log`, `/auth/*`, and `/health` are plain request/response proxies.
 
 ### Example `docker-compose.yml`
 
@@ -556,7 +613,8 @@ Remaining limit: this is still single-file SQLite, so do not scale `backend` bey
 |---------|----------------|
 | **Secrets** | Inject via Docker secrets, a vault, or CI/CD — never bake keys into images |
 | **Persistent data** | Done for Compose via the `atlas_data` volume and `ATLAS_DB_PATH` — see "Persistent data" above; back the volume up |
-| **CORS** | Restrict `allow_origins` in `backend/main.py` to your frontend domain |
+| **CORS** | Off by default (the UI is same-origin behind nginx); list any extra origins in `ATLAS_CORS_ORIGINS` |
+| **Cookies** | Set `ATLAS_COOKIE_SECURE=true` once TLS is in front of nginx |
 | **Frontend API URL** | Replace hardcoded `http://localhost:8000` in `index.html` with your production backend URL, or proxy API calls through nginx |
 | **HTTPS** | Terminate TLS at nginx or a load balancer (e.g. Caddy, Traefik, AWS ALB) |
 | **Scaling** | Keep `backend` at one replica while it uses SQLite (move to a server database first); keep `mcp-server` stateless and scale independently |
@@ -569,6 +627,9 @@ Remaining limit: this is still single-file SQLite, so do not scale `backend` bey
 ```bash
 # Build and start all services
 docker compose up -d --build
+
+# Create a user (prompts for the password)
+docker compose exec backend python auth.py create-user alice
 
 # View logs
 docker compose logs -f backend
@@ -589,7 +650,9 @@ docker compose down
 | NewsAPI rate limit | Free tier exceeded (100/day) | Wait until reset or upgrade plan |
 | Groq `tool_use_failed` | Model tool-call format issue | Ensure `GROQ_MODEL` is set to a model that supports tool calling (default: `openai/gpt-oss-120b`) |
 | Groq `model_not_found` (404) | Configured model was decommissioned | Check `GET https://api.groq.com/openai/v1/models` for what's currently available and update `GROQ_MODEL` |
-| CORS error in browser | Frontend origin blocked | Backend allows `*` in dev; configure CORS for production |
+| CORS error in browser | Frontend served from a different origin | Serve it through nginx (same origin), or list its origin in `ATLAS_CORS_ORIGINS` |
+| `401` / sign-in form keeps reappearing | No user, or session expired | Create a user with `python auth.py create-user <name>`; sessions expire after `ATLAS_SESSION_TTL_SECONDS` |
+| `409` on approve | Proposal already claimed, decided, or still being processed | Expected for repeat/concurrent decisions; to recover an interrupted one, retry the same decision (see "Recovering an interrupted decision") |
 | Frontend can't reach backend | Wrong API URL | Confirm `index.html` points to the running backend URL |
 
 ---

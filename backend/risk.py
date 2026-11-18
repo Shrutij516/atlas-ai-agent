@@ -23,11 +23,13 @@ def _normalize_city(city: str) -> str:
     return " ".join(head.split()).casefold()
 
 
-def assess_itinerary_risk(city: str, start_date: str, end_date: str) -> dict:
+def assess_itinerary_risk(city: str, start_date: str, end_date: str, *, user_id: int) -> dict:
     """Deterministic, rule-based risk assessment for a proposed itinerary item.
 
     No LLM call — dates must already be normalized to ISO YYYY-MM-DD (see
-    tools._normalize_date) before reaching this function.
+    tools._normalize_date) before reaching this function. The overlap rule
+    only looks at `user_id`'s own trips, so its reasons never reveal another
+    user's itinerary.
     """
     try:
         start = _parse_iso_date(start_date)
@@ -64,7 +66,7 @@ def assess_itinerary_risk(city: str, start_date: str, end_date: str) -> dict:
         severities.append("medium")
 
     city_key = _normalize_city(city)
-    for item in list_itinerary_items():
+    for item in list_itinerary_items(user_id=user_id):
         if _normalize_city(item["city"]) != city_key:
             continue
         try:

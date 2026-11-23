@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: atlas-metrics
+  jackson:
+    # Matches the Python producer's field names (event_id, latency_ms, ...) and
+    # the REST responses (error_rate, p95_ms, ...).
+    property-naming-strategy: SNAKE_CASE
+    serialization:
+      write-dates-as-timestamps: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    consumer:
+      group-id: atlas-metrics
+      # A new consumer group starts from the oldest retained event; anything older
+      # than the window is ignored by the store anyway.
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    admin:
+      # Don't refuse to start if the broker is briefly unavailable; consumers retry.
+      fail-fast: false
+
+logging:
+  level:
+    # The Kafka clients log their full config at INFO on every start.
+    org.apache.kafka: WARN
+
+atlas:
+  metrics:
+    topic: ${AGENT_EVENTS_TOPIC:atlas.agent-events}
+    partitions: 3
+    concurrency: 3
+    window: 5m
+    slice: 10s
+    dedup-ttl: 10m
+    evict-interval: 30s

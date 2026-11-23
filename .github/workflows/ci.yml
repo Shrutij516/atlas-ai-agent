@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-python:
+    name: Backend (Python 3.11, pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  metrics-java:
+    name: metrics-java (Java 21, mvn test incl. Testcontainers)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/metrics-java
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # The Kafka integration test starts Redpanda through Testcontainers using
+      # the runner's Docker daemon.
+      - run: mvn -B test
+
+  compose:
+    name: docker compose config + metrics image build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # env_file entries must exist for `config` to resolve; CI has no secrets here.
+      - run: touch backend/.env mcp-server/.env
+      - run: docker compose config --quiet
+      - run: docker compose build metrics-java

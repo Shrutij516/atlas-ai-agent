@@ -2,7 +2,7 @@
 
 Atlas is a full-stack AI chat application that helps users plan trips, check live weather, stay on top of the news, and build a personal itinerary. Instead of guessing, Atlas **always fetches real data** before answering — then turns it into practical recommendations like what to pack, when to go out, or what's happening in a city. Any change to the user's saved itinerary pauses for human approval before it's written anywhere.
 
-This repo contains three services that work together: a data API (`mcp-server`), a LangGraph multi-agent backend powered by Groq (`backend`), and a browser chat UI (`frontend`).
+This repo contains three services that work together: a data API (`mcp-server`), a LangGraph multi-agent backend powered by Groq (`backend`), and a browser chat UI (`frontend`). Optionally, the backend streams agent-step events through a Redpanda broker to a Java metrics service (`services/metrics-java`); see [Agent event streaming](#agent-event-streaming-and-the-metrics-service).
 
 ---
 
@@ -116,6 +116,41 @@ The backend is no longer a single ReAct agent — it's a LangGraph `StateGraph` 
 | MCP Server | `mcp-server/` | Python, FastAPI, httpx | `8001` |
 | Backend | `backend/` | Python, FastAPI, LangChain, LangGraph, Groq, SQLite | `8000` |
 | Frontend | `frontend/` | Static HTML/CSS/JS | `3000` |
+| Broker | `docker-compose.yml` (`redpanda`) | Redpanda, single node, Kafka API | `9092` internal, `localhost:19092` |
+| Metrics | `services/metrics-java/` | Java 21, Spring Boot 3, spring-kafka, Maven | `8080` internal, `localhost:8081` |
+
+### Agent event streaming and the metrics service
+
+```
+backend (LangGraph run)                    Redpanda                     metrics-java (Spring Boot)
+  AgentStepTracker ── one event per ──▶ atlas.agent-events ──▶ @KafkaListener, concurrency=3
+  (astream_events)    agent step         3 partitions,           │  de-dup by event_id
+        │                                 key = session_id        ▼
+  bounded queue ─▶ worker thread ─▶ produce          ToolMetricsStore (interface)
+  (put_nowait: never blocks; full/broker down          └ InMemoryToolMetricsStore:
+   = log + drop)                                          ConcurrentHashMap + LongAdder ring,
+                                                          5-min sliding window
+                                                                  │
+                                       GET /metrics/tools, /metrics/tools/{tool}, /health
+```
+
+- **Event** (one per graph-node run or tool call): `{event_id, session_id, agent, tool, status, latency_ms, ts}`. `tool` is `null` for node steps; `status` is `ok`, `error` or `interrupted` (paused for approval).
+- **Never in the way:** publishing is fire-and-forget. A full queue, a missing broker, or a producer error is logged and the event dropped. With `KAFKA_BOOTSTRAP_SERVERS` unset, publishing is off entirely.
+- **Metrics:** per tool, over the last 5 minutes (10 s granularity): `count`, `errors`, `error_rate`, `p50_ms`, `p95_ms`. Percentiles come from a fixed histogram: never below the true value, at most ~10 % above it.
+- **Delivery and limits:** at-least-once consumption, de-duplicated by `event_id`. State is in memory, so a restart empties the window.
+- The design decisions and their trade-offs are in [DECISIONS.md](DECISIONS.md).
+
+Run it:
+
+```bash
+docker compose up -d --build                    # broker, topic init, metrics, backend, mcp-server, frontend
+docker compose ps                               # all healthy; redpanda-init "exited (0)"
+curl -s localhost:8081/metrics/tools            # per-tool metrics
+curl -s localhost:8081/metrics/tools/current_weather
+curl -s localhost:8081/health
+```
+
+Tests: `cd backend && python -m pytest` (publisher and tracker included) and `cd services/metrics-java && mvn test`. The Maven tests include a Testcontainers integration test against Redpanda, so they need Docker. CI (`.github/workflows/ci.yml`) runs both and builds the metrics image.
 
 ---
 
@@ -302,6 +337,9 @@ cp backend/.env.example backend/.env
 | `HOST` | No | Bind address (default: `0.0.0.0`) |
 | `PORT` | No | Server port (default: `8000`) |
 | `REQUEST_TIMEOUT_SECONDS` | No | MCP tool call timeout (default: `15`) |
+| `KAFKA_BOOTSTRAP_SERVERS` | No | Broker for agent-step events; empty = publishing disabled (compose sets `redpanda:9092`) |
+| `AGENT_EVENTS_TOPIC` | No | Events topic (default: `atlas.agent-events`) |
+| `AGENT_EVENTS_QUEUE_SIZE` | No | Bounded publish queue; events beyond it are dropped (default: `1000`) |
 
 > **Note:** Groq periodically retires models — the default above has already changed once this way (the original default, `llama-3.3-70b-versatile`, was decommissioned). If `GROQ_MODEL` starts failing with a 404 / `model_not_found`, check `GET https://api.groq.com/openai/v1/models` (with your `GROQ_API_KEY` as a bearer token) for what's currently available on your account, and set `GROQ_MODEL` to one that supports tool calling.
 

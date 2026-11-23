@@ -35,3 +35,6 @@ node_modules/
 *.swp
 *.swo
 .pytest_cache/
+
+# Maven build output (services/metrics-java)
+target/

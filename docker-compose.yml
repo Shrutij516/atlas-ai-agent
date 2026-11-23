@@ -28,6 +28,9 @@ services:
       # SQLite (itinerary items, audit log, LangGraph checkpoints) lives on a
       # named volume so it survives `docker compose down` / `up --build`.
       ATLAS_DB_PATH: /data/atlas.db
+      # Agent-step events (fire-and-forget). Deliberately no depends_on: the
+      # backend must serve requests with or without the broker.
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     volumes:
       - atlas_data:/data
     expose:
@@ -62,8 +65,78 @@ services:
       - atlas
     restart: unless-stopped
 
+  # Single-node Kafka-compatible broker. redpanda-init turns off topic
+  # auto-creation and ensures atlas.agent-events has the 3 partitions the
+  # consumer expects.
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.2.6
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "127.0.0.1:19092:19092"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    networks:
+      - atlas
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # One-shot, idempotent: disable topic auto-creation (a cluster property, so it
+  # can't be a `redpanda start` flag), then make sure the events topic exists
+  # with at least 3 partitions (topping up if a producer auto-created it first).
+  redpanda-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.2.6
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        B="-X brokers=redpanda:9092"
+        # Cluster config goes through the Admin API (9644), not the Kafka port.
+        rpk cluster config set auto_create_topics_enabled false -X admin.hosts=redpanda:9644
+        rpk topic create atlas.agent-events -p 3 -r 1 $$B || true
+        have=$$(rpk topic describe atlas.agent-events -p $$B | tail -n +2 | grep -c .)
+        if [ "$$have" -lt 3 ]; then rpk topic add-partitions atlas.agent-events --num $$((3 - have)) $$B; fi
+        rpk topic describe atlas.agent-events -p $$B
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    networks:
+      - atlas
+    restart: "no"
+
+  metrics-java:
+    build: ./services/metrics-java
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    ports:
+      - "8081:8080"
+    depends_on:
+      redpanda-init:
+        condition: service_completed_successfully
+    networks:
+      - atlas
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
 volumes:
   atlas_data:
+  redpanda_data:
 
 networks:
   atlas:

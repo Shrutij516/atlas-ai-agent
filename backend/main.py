@@ -12,6 +12,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.types import Command
 
 from agent import get_agent
+from agent_events import AgentStepTracker, close_publisher
 from config import get_settings
 from db import DB_PATH, init_db, insert_audit_log_proposal, list_audit_log
 from graph import GRAPH_NAME
@@ -43,6 +44,8 @@ async def lifespan(_app: FastAPI):
     init_db()
     logger.info("db_initialized path=%s", DB_PATH)
     yield
+    # Best-effort: give queued agent-step events a moment to reach the broker.
+    close_publisher(timeout=2.0)
 
 
 app = FastAPI(
@@ -225,16 +228,24 @@ async def _run_agent(request: ChatRequest) -> str:
 
     messages = _turn_input_messages(pending, request)
     final_output = None
+    steps = AgentStepTracker(thread_id)
 
-    async for event in agent.astream_events(
-        {"messages": messages}, config, version="v2"
-    ):
-        if event.get("event") == "on_tool_start":
-            tool_name = event.get("name", "")
-            tool_input = event.get("data", {}).get("input", {})
-            _log_tool_call(tool_name, tool_input)
-        elif _is_root_graph_end(event):
-            final_output = event.get("data", {}).get("output")
+    try:
+        async for event in agent.astream_events(
+            {"messages": messages}, config, version="v2"
+        ):
+            steps.observe(event)
+            if event.get("event") == "on_tool_start":
+                tool_name = event.get("name", "")
+                tool_input = event.get("data", {}).get("input", {})
+                _log_tool_call(tool_name, tool_input)
+            elif _is_root_graph_end(event):
+                final_output = event.get("data", {}).get("output")
+    except Exception:
+        steps.close_open("error")
+        raise
+    # Steps still open after a clean finish were paused by an interrupt.
+    steps.close_open("interrupted")
 
     if not final_output or "messages" not in final_output:
         # Also raised when the graph interrupted (e.g. an itinerary proposal
@@ -263,9 +274,11 @@ async def _stream_graph_run(
     /approve has no client-supplied request.history to append to.
     """
     final_output = None
+    steps = AgentStepTracker(thread_id)
 
     try:
         async for event in agent.astream_events(graph_input, config, version="v2"):
+            steps.observe(event)
             if event.get("event") == "on_tool_start":
                 tool_name = event.get("name", "")
                 tool_input = event.get("data", {}).get("input", {})
@@ -282,6 +295,7 @@ async def _stream_graph_run(
             elif _is_root_graph_end(event):
                 final_output = event.get("data", {}).get("output")
     except Exception as exc:
+        steps.close_open("error")
         logger.error(
             "graph_stream_failed thread_id=%s error=%s",
             thread_id,
@@ -293,6 +307,8 @@ async def _stream_graph_run(
             {"detail": f"Agent failed to generate a response: {exc}"},
         )
         return
+    # Steps still open after a clean finish were paused by an interrupt.
+    steps.close_open("interrupted")
 
     state = await agent.aget_state(config)
     if state.next:

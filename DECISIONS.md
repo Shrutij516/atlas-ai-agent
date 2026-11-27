@@ -352,6 +352,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: held and reported. Committed after redaction (I-033).
 - Follow-up: none.
 
+### I-035: Reviewer mistake: no instruction to persist the eval run output
+- What happened: prompt 2b asked for the last 40 lines of the eval runs in the verification file, but never said to save the run output to a persistent file.
+- Impact: contributed to I-036.
+- Resolution: Part C was rewritten without those sections (I-037).
+- Follow-up: prompts that need run output later should name a persistent file for it.
+
+### I-036: Operator slip: eval_hitl run output saved only to a scratchpad file
+- What happened: the full eval_hitl run output was saved only to a scratchpad file, and that file no longer existed when the verification file was written.
+- Impact: the first attempt at the verification file stopped with `No such file or directory`.
+- Resolution: nothing was re-run. The results live in the committed `hitl_pre_mcp.jsonl`.
+- Follow-up: write run output that's needed later to a persistent location.
+
+### I-037: Process: Part C rewritten without the run-output sections
+- What happened: Part C of prompt 2b was rewritten without the run-output sections. It now uses the committed results files instead: the routing table, the HITL summary, the SSE file and the token-ledger delta.
+- Impact: none on the recorded results.
+- Resolution: the verification file was rebuilt from scratch.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

@@ -384,6 +384,30 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: committed in a follow-up step.
 - Follow-up: run only the listed commands, and don't use `set -e` where a no-match grep is the expected result.
 
+### I-040: Reviewer mistake: guessed that newsapi.py `_request` filters articles
+- What happened: the reviewer guessed that `_request` in newsapi.py filtered articles. The raw code returns the full response and filters nothing.
+- Impact: a wrong hypothesis for the fewer-than-requested article counts (I-019).
+- Resolution: retracted. The cause of fewer-than-requested articles is still undetermined.
+- Follow-up: none in step 0.
+
+### I-041: Operator slip: verification file attached before the redaction ran
+- What happened: the verification file was attached before the redaction ran. HEAD was still 077c8ac, and one removed diff line still held the home path.
+- Impact: the attached copy contained one home-directory path.
+- Resolution: the file was redacted afterwards (I-038).
+- Follow-up: attach verification files only after their counts are confirmed.
+
+### I-042: Reviewer mistake: three prompts in one message
+- What happened: the reviewer gave three prompts in a row (2g, 2h, 3a) in one message, so the operator didn't know which to paste.
+- Impact: confusion about which prompt was current.
+- Resolution: rule: one prompt at a time, waiting for raw output.
+- Follow-up: none.
+
+### I-043: Observation: D-014 Consequences line was stale
+- What happened: D-014 said the live-eval baselines remain the committed `routing.jsonl` / `hitl.jsonl`, but D-015 had since produced the `*_pre_mcp` baselines.
+- Impact: D-014 pointed later steps at the wrong baseline.
+- Resolution: the D-014 Consequences line was replaced to point at the D-015 `*_pre_mcp` files.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -405,7 +429,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
      - `backend/.venv/bin/python evals/eval_hitl.py` (flags `--daily-budget`, `--limit` default 20, `--out`). Writes `evals/results/<out>.jsonl`, default `hitl.jsonl`, plus `evals/logs/<out>_server.log`. It runs 20 proposals. The token ledger's HITL server rows hold 132 calls and 75,764 tokens over 22 proposals, which matches RESULTS.md `api_server(hitl): 75764`. That's about 6 LLM calls and about 3.4K tokens per proposal, so about 120 calls and about 69K tokens. The script budgets 5,000 per proposal (100K).
      - Together they need about 120K–155K tokens, most of the 200K/day free-tier cap. Both also append to the tracked `evals/results/token_ledger.jsonl`.
 - Alternatives: run the live evals now. Rejected: deferred until the owner approves roughly 86K tokens of the 200K daily Groq cap, and they would use most of a day's quota.
-- Consequences: step 1+ diffs against these files. The REST goldens are compared on shape, not values (I-016). Live-eval baselines remain the committed `routing.jsonl` / `hitl.jsonl` until those evals are re-run.
+- Consequences: step 1+ diffs against these files. The REST goldens are compared on shape, not values (I-016). Live-eval baselines are the `*_pre_mcp` files from D-015, not the older committed `routing.jsonl` / `hitl.jsonl`.
 
 ### D-015: Live baselines run before the migration
 - Context: the owner approved the token spend for the live evals that D-014 deferred.

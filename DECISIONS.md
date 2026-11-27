@@ -549,6 +549,42 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: recorded.
 - Follow-up: none.
 
+### I-067: Observation: adapter installed in the backend venv
+- What happened: langchain-mcp-adapters 0.2.0 and mcp 1.30.0 are installed in the backend venv. 15 packages were added and none changed, pip check is clean, and pytest shows 47 passed.
+- Impact: none on existing behavior.
+- Resolution: recorded. backend/requirements.txt is not updated yet.
+- Follow-up: pin both in backend/requirements.txt in the client step.
+
+### I-068: Observation: adapter tools can't be invoked synchronously
+- What happened: adapter tools define only a coroutine (tools.py lines 426-432).
+- Impact: they can't be invoked synchronously.
+- Resolution: recorded.
+- Follow-up: check every call site in the client step.
+
+### I-069: Observation: adapter opens a new MCP session per tool call
+- What happened: the adapter opens a new MCP session for every tool call (tools.py lines 366-381).
+- Impact: with a stateless server that's fine, and a server restart doesn't invalidate loaded tools.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-070: Observation: adapter returns text blocks, not a string
+- What happened: the adapter converts tool content into a list of text blocks, not a string, and puts `structuredContent` in the artifact (tools.py lines 175-198, `content_and_artifact`). The "Error:" check in agent_events.py expects a string.
+- Impact: error detection and the tool messages the model sees would change shape.
+- Resolution: to be handled in the client step with a text-only wrapper.
+- Follow-up: client step.
+
+### I-071: Observation: adapter needs content-block helpers not proven in langchain-core 0.3.86
+- What happened: the adapter's tools.py imports `create_text_block`, `create_image_block` and `create_file_block` from `langchain_core.messages.content` (lines 11-18). Whether langchain-core 0.3.86 provides them is untested. The pip metadata (>=0.3.36) doesn't prove it.
+- Impact: possible import failure at runtime.
+- Resolution: tested by import.
+- Follow-up: none.
+
+### I-072: Observation: adapter uses mcp's deprecated streamable HTTP client
+- What happened: the adapter's streamable HTTP session uses mcp's `streamablehttp_client`, which the installed mcp marks deprecated (sessions.py line 16).
+- Impact: possible deprecation warnings, and future breakage on an mcp upgrade.
+- Resolution: recorded.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

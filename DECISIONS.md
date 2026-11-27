@@ -426,6 +426,48 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: our server always passes explicit `transport_security`.
 - Follow-up: none.
 
+### I-047: Operator slip: 3b report pointed at tool output instead of pasting it
+- What happened: the step 3b report cited "the tool result above" for the step 0 diff, the REST code, the new code and the parity run output, instead of pasting them.
+- Impact: the reviewer received none of that material.
+- Resolution: delivered as a review file in /tmp.
+- Follow-up: paste or file the material itself, never a pointer to the operator's own tool output.
+
+### I-048: Reviewer mistake: prompt 3b asked for about 600 lines inline
+- What happened: prompt 3b asked for about 600 lines of code and output to be pasted inline. After I-021 it should have asked for a file.
+- Impact: contributed to I-047.
+- Resolution: the material was delivered as a file.
+- Follow-up: long material goes in a file.
+
+### I-049: Operator slip: the parity script manages the server itself
+- What happened: check_mcp_parity.py starts and stops the MCP server itself, but the prompt said the script starts nothing itself.
+- Impact: a deviation from the prompt. It also made the host-check restart self-contained.
+- Resolution: recorded. Not changed in this step.
+- Follow-up: none.
+
+### I-050: Observation: the news_headlines parity check proved little
+- What happened: the news_headlines parity comparison used the technology golden, which holds 0 articles. So the article fields were never compared.
+- Impact: news_headlines PASS is weak evidence.
+- Resolution: none yet. A sports golden with articles exists.
+- Follow-up: compare against the sports golden.
+
+### I-051: Observation: the shape comparison treats null as matching any type
+- What happened: the parity script's shape comparison treats null as matching any type. The baselines mix null and str in the same field, for example article author.
+- Impact: a field that is always null in one output would hide a type change.
+- Resolution: recorded. The allowed cases are printed as notes.
+- Follow-up: none.
+
+### I-052: Observation: local_news returned 8 articles, against 5 in its golden
+- What happened: during parity, local_news returned 8 articles, while its REST golden had 5 (I-019).
+- Impact: the article count isn't stable between runs.
+- Resolution: cause not yet determined.
+- Follow-up: determine the cause.
+
+### I-053: Observation: FastMCP adds structuredContent to every result
+- What happened: FastMCP adds `structuredContent` `{"result": <text>}` to every result, because the tools are typed `-> str`.
+- Impact: the effect on the agent is not yet checked.
+- Resolution: recorded.
+- Follow-up: check how the backend adapter uses `structuredContent`.
+
 ## Decisions
 
 ### D-014: Baseline before change

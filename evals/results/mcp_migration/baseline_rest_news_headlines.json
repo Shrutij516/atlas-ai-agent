@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+date: Fri, 27 Nov 2026 05:03:57 GMT
+server: uvicorn
+content-length: 78
+content-type: application/json
+
+{"success":true,"data":{"topic":"technology","total_results":0,"articles":[]}}

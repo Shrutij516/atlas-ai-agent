@@ -1,0 +1,116 @@
+{
+  "current_weather": {
+    "description": "Get current weather conditions for a city.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "description": "City name, e.g. London, Tokyo, or Paris, FR",
+          "title": "City",
+          "type": "string"
+        }
+      },
+      "required": [
+        "city"
+      ],
+      "title": "CurrentWeatherInput",
+      "type": "object"
+    }
+  },
+  "local_news": {
+    "description": "Get recent local news and events for a specific city.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "description": "City name for local news, e.g. Berlin, Chicago, or Sydney, AU",
+          "title": "City",
+          "type": "string"
+        }
+      },
+      "required": [
+        "city"
+      ],
+      "title": "LocalNewsInput",
+      "type": "object"
+    }
+  },
+  "news_headlines": {
+    "description": "Get top news headlines for a topic or keyword.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "description": "News topic or keyword, e.g. technology, sports, or travel",
+          "title": "Topic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "title": "NewsHeadlinesInput",
+      "type": "object"
+    }
+  },
+  "propose_itinerary_item": {
+    "description": "Propose and save a concrete itinerary item (a trip or stay in a city with start/end dates) to the user's itinerary.",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "description": "City for this itinerary item, e.g. Lisbon or Kyoto",
+          "title": "City",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "End date, e.g. \"2026-04-13\", \"April 13\", or \"April 13, 2026\". If no year is given, the next upcoming occurrence is assumed. Normalized to ISO YYYY-MM-DD.",
+          "title": "End Date",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "description": "Optional notes about this itinerary item",
+          "title": "Notes",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Start date, e.g. \"2026-04-10\", \"April 10\", or \"April 10, 2026\". If no year is given, the next upcoming occurrence is assumed. Normalized to ISO YYYY-MM-DD.",
+          "title": "Start Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "city",
+        "start_date",
+        "end_date"
+      ],
+      "title": "ProposeItineraryItemInput",
+      "type": "object"
+    }
+  },
+  "weather_forecast": {
+    "description": "Get a multi-day weather forecast for a city (1 to 5 days).",
+    "schema": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "description": "City name, e.g. London, Tokyo, or Austin, US",
+          "title": "City",
+          "type": "string"
+        },
+        "days": {
+          "description": "Number of forecast days from 1 to 5, e.g. \"3\"",
+          "title": "Days",
+          "type": "string"
+        }
+      },
+      "required": [
+        "city",
+        "days"
+      ],
+      "title": "WeatherForecastInput",
+      "type": "object"
+    }
+  }
+}

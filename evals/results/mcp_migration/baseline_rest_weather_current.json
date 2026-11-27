@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+date: Fri, 27 Nov 2026 05:03:56 GMT
+server: uvicorn
+content-length: 420
+content-type: application/json
+
+{"success":true,"data":{"location":{"city":"London","country":"GB","state":"England","coordinates":{"lat":51.5074456,"lon":-0.1277653}},"current":{"temperature_c":1.62,"feels_like_c":-2.68,"humidity_percent":83,"pressure_hpa":1018,"condition":"Clouds","description":"overcast clouds","wind_speed_mps":4.63,"wind_direction_deg":90,"cloudiness_percent":100,"visibility_m":10000,"observed_at":"2026-11-27T04:53:59+00:00"}}}

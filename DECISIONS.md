@@ -159,3 +159,114 @@ Template:
 ## D-013: End-to-end verification run (local, Docker Desktop)
 - `docker compose up -d --build --wait`: all services healthy; `redpanda-init` exited 0. The topic has 3 partitions and `auto_create_topics_enabled` is `false`.
 - 4 real `/chat` requests through nginx (Groq + OpenWeatherMap + NewsAPI) produced 18 events: 10 / 4 / 4 across the partitions, 5 tool steps and 13 node steps. `/health` shows `recorded=5, non_tool_steps=13, duplicates=0, invalid=0`, and `/metrics/tools` lists `current_weather` (2), `local_news` (2), `weather_forecast` (1).
+
+---
+
+# Feature: real MCP migration (`feature/real-mcp`)
+
+Step 0 is a baseline only: no application code changed. Branched from `main` at d4dd59a.
+
+## Incidents
+
+### I-005: The brief said to create DECISIONS.md, but it already existed
+- What happened: the migration brief said to create `DECISIONS.md`. The file already existed and held the Kafka feature log (D-001..D-013, I-001..I-004).
+- Impact: creating it would have overwritten that log.
+- Resolution: appended this section and continued numbering from the highest existing entries (verified with `grep -oE "^## [DI]-[0-9]+" DECISIONS.md`: highest were `## D-013` and `## I-004`).
+- Follow-up: none.
+
+### I-006: Latest langchain-mcp-adapters conflicts with the pinned langchain-core
+- What happened: the latest `langchain-mcp-adapters` (0.3.2) requires `langchain-core>=1.3.3`, which conflicts with the pinned `langchain-core==0.3.86`.
+- Impact: the latest adapter can't be installed without a LangChain 1.x upgrade.
+- Resolution: plan to use `langchain-mcp-adapters==0.2.0` and `mcp==1.30.0`. **Verified by dry-run** in `backend/.venv`: `pip install --dry-run -r requirements.txt langchain-mcp-adapters==0.2.0 mcp==1.30.0` exited 0 with `Would install PyJWT-2.15.1 attrs-26.1.0 cffi-2.1.1 cryptography-50.0.2 httpx-sse-0.4.3 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 langchain-mcp-adapters-0.2.0 mcp-1.30.0 pycparser-3.12 pydantic-settings-2.16.3 python-multipart-0.0.34 referencing-0.37.0 rpds-py-2026.9.1 sse-starlette-3.7.1`. `langchain-core` and `langgraph` aren't in that list, so the pins stay as they are.
+- Follow-up: the dry-run proves the packages resolve, not that they work together at runtime. That gets checked in step 1.
+
+### I-007: Reviewer mistake: check-ignore without a trailing slash
+- What happened: the reviewer's `git check-ignore -v mcp-server/.venv` printed nothing (exit=1, "not ignored"). The `.venv/` pattern only matches directories, so a path that doesn't exist yet is reported as not ignored.
+- Impact: venv creation was paused for a round trip.
+- Resolution: verified with the trailing slash, `git check-ignore -v mcp-server/.venv/` → `.gitignore:12:.venv/	mcp-server/.venv/`. Re-verified after the directory was created: `git check-ignore -v mcp-server/.venv` → `.gitignore:12:.venv/	mcp-server/.venv`. `git status --short` printed nothing.
+- Follow-up: check ignore rules for directories with a trailing slash, or after the directory exists.
+
+### I-008: Operator slip: a summary cited the wrong `.gitignore` line
+- What happened: a summary cited `.gitignore:13`, but the raw output said `.gitignore:12:.venv/`.
+- Impact: a wrong citation in a status message, with no effect on the repo.
+- Resolution: corrected from the raw output. Line numbers are now copied from command output, not retyped.
+- Follow-up: none.
+
+### I-009: Environment: mcp-server/.venv missing, and `python3.11 -m venv` fails at ensurepip
+- What happened: `mcp-server/.venv` did not exist at baseline time. `python3.11 -m venv mcp-server/.venv` (Homebrew python@3.11 3.11.17) failed with `Command '[..., '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1`, leaving a half-built venv with no pip. Re-running ensurepip showed the root error: `ValueError: invalid literal for int() with base 10: ''` at `pip/_vendor/truststore/_macos.py` line 22 (pip 26.2.1 bundled with that Python). It reproduced outside the repo (`python3.11 -m venv /tmp/atlas-venv-test`: `exit=1`, no `bin/pip`), so it isn't path-related.
+- Impact: the REST baseline could not be served until the venv existed.
+- Resolution: see I-010. The venv is gitignored (I-007).
+- Follow-up: `/tmp/atlas-venv-test` is intentionally kept for now.
+
+### I-010: Environment: Homebrew Python returns an empty macOS version
+- What happened: Homebrew `python3.11` and the venv built from it return `platform.mac_ver()` as `('', ('', '', ''), '')` on macOS 26.2 (`sw_vers`: `ProductVersion: 26.2`, `BuildVersion: 25C56`). The uv-managed Python behind `backend/.venv` returns `('26.2', ('', '', ''), 'arm64')`. pip's truststore parses that empty string and crashes (I-009). Why Homebrew's build returns an empty version has not been determined.
+- Impact: Homebrew python3.11 can't bootstrap pip into a new venv on this machine.
+- Resolution: the user built `mcp-server/.venv` by hand with the uv Python (`/Users/<redacted>/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/python3.11`, 3.11.17, venv pip 24.0) and installed `mcp-server/requirements.txt`. Verified: `mcp-server/.venv/bin/python --version` → `Python 3.11.17`. `pyvenv.cfg`: `home = /Users/<redacted>/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin`. Freeze: `fastapi==0.165.0`, `httpx==0.29.0`, `pydantic==2.14.4`, `pydantic_core==2.50.5`, `starlette==1.10.0`, `uvicorn==0.54.0`.
+- Follow-up: root cause in the Homebrew build is still open.
+
+### I-011: Reviewer mistake: blamed the spaces in the repo path
+- What happened: the reviewer suspected the spaces in the repo path (`NEW PROJECTS`) caused the ensurepip failure.
+- Impact: one wasted diagnostic hypothesis.
+- Resolution: the `/tmp/atlas-venv-test` reproduction disproved it.
+- Follow-up: none.
+
+### I-012: Reviewer mistake: slow diagnosis and a wrong first recommendation
+- What happened: the reviewer spread the environment diagnosis over several prompts and first recommended a fresh venv via the Homebrew Python, the build that turned out to be broken (I-010).
+- Impact: extra round trips before the cause was isolated.
+- Resolution: the diagnosis narrowed to `platform.mac_ver()`, and the venv was rebuilt with the uv Python.
+- Follow-up: none.
+
+### I-013: Operator slip: `exit=` printed empty under zsh
+- What happened: `... | tail -15; echo "exit=${PIPESTATUS[0]}"` printed `exit=` with no value. zsh doesn't populate `PIPESTATUS` (it uses lowercase `pipestatus`, 1-indexed).
+- Impact: the failed command's exit code wasn't captured. The error text was.
+- Resolution: later commands use `${pipestatus[1]}`.
+- Follow-up: none.
+
+### I-014: Operator slips: two of my shell scripts broke under zsh and were re-run
+- What happened:
+  1. The `.env` key check failed with `(eval):4: bad output format specification`, because `$k[[:space:]]` was parsed as a zsh subscript. It printed `exists` and no key status, and never printed any value.
+  2. The REST capture loop named a variable `path`, which zsh ties to `$PATH`. Every iteration printed `command not found: curl` / `command not found: head` and wrote empty `baseline_rest_*.json` files. The server itself had answered `/health` with `200 OK`.
+- Impact: in both cases only my wrapper script broke, not the project. I re-ran each one corrected (`${k}`, `urlpath`) instead of stopping. The re-run of the second overwrote the empty files.
+- Resolution: corrected output is recorded in this log and in `evals/results/mcp_migration/`.
+- Follow-up: in zsh, avoid variable names `path`, `status` and `argv`, and brace variables next to `[`.
+
+### I-015: Surprise: mcp-server venv versions differ from backend and only satisfy lower bounds
+- What happened: `mcp-server/requirements.txt` has lower bounds only (`fastapi>=0.115.0`, `uvicorn[standard]>=0.32.0`, `httpx>=0.28.0`, `python-dotenv>=1.0.0`). The fresh install pulled `fastapi==0.165.0`, `httpx==0.29.0`, `uvicorn==0.54.0`, `starlette==1.10.0`, `pydantic==2.14.4`. `backend/.venv` has `fastapi==0.143.0`, `httpx==0.28.1`, `pydantic==2.14.1`. The `mcp` pattern matched nothing in the mcp-server venv.
+- Impact: the two services run different FastAPI/httpx/pydantic versions, and the mcp-server install isn't reproducible.
+- Resolution: none in step 0. Recorded as the baseline.
+- Follow-up: pin or lock `mcp-server` dependencies when `mcp` is added.
+
+### I-016: Surprise: REST goldens are live data, and two responses are thin
+- What happened: `/news/headlines?topic=technology&page_size=8` returned `200 OK` with `{"success":true,"data":{"topic":"technology","total_results":0,"articles":[]}}`. `/news/local?city=Berlin&page_size=8` returned `"total_results":3201` but 5 articles, not 8.
+- Impact: the golden files can't be compared byte for byte after migration, because weather and news change by the minute. Only the response shape and status are stable.
+- Resolution: none. Recorded as printed.
+- Follow-up: compare post-migration output on status, keys and types, not values.
+
+### I-017: Surprise: `eval_risk` has one known failure and rewrites a tracked file
+- What happened: `eval_risk.py` printed `FAIL d15 'Feb 29' expected={'iso': '2028-02-29'} got=None err=True`. Date summary: `"correct": 19`, `"failures": ["d15"]`. Risk: `"case_level_exact_rule_set": "30/30"`, `"failures": []`. It exited 0. It also rewrote the tracked `evals/results/risk_and_dates.json` (`git status`: ` M evals/results/risk_and_dates.json`).
+- Impact: none. The committed result (run_date 2026-10-11) has the same summaries and the same `['d15']` failure. RESULTS.md already documents d15 as intentional behavior.
+- Resolution: restored with `git checkout -- evals/results/risk_and_dates.json`. Afterwards `git status --short evals/` showed only `?? evals/results/mcp_migration/`. A backup of `evals/results` was taken first, at `/tmp/atlas-evals-results-backup`.
+- Follow-up: none.
+
+## Decisions
+
+### D-014: Baseline before change
+- Context: the MCP migration replaces the REST tool path. The behavior to preserve is captured first, so later steps can be diffed against it.
+- Decision: record the following on `feature/real-mcp` at d4dd59a, with no application code changed.
+  1. **Unit tests:** `cd backend && python -m pytest -q`, using `backend/.venv` (Python 3.11.17). Result: `47 passed, 1 warning in 1.73s`; the warning is `LangChainPendingDeprecationWarning` (`allowed_objects`). Saved to `evals/results/mcp_migration/baseline_pytest.txt`.
+  2. **Tool schemas:** names, descriptions and `args_schema.model_json_schema()` for every tool in `tools.ALL_TOOLS` (`current_weather`, `local_news`, `news_headlines`, `propose_itinerary_item`, `weather_forecast`). Saved to `evals/results/mcp_migration/baseline_tool_schemas.json`.
+  3. **REST goldens:** `curl -i` against the server started with `cd mcp-server && .venv/bin/python -m uvicorn main:app --port 8001`. It ran on the mcp-server venv: Python 3.11.17 (uv), `fastapi==0.165.0`, `httpx==0.29.0`, `pydantic==2.14.4`, `pydantic_core==2.50.5`, `starlette==1.10.0`, `uvicorn==0.54.0`. Both API keys were set; their values were never printed. All 5 endpoints returned `HTTP/1.1 200 OK`. Saved to `evals/results/mcp_migration/`:
+     - `baseline_rest_health.json`
+     - `baseline_rest_weather_current.json`
+     - `baseline_rest_weather_forecast.json`
+     - `baseline_rest_news_headlines.json`
+     - `baseline_rest_news_local.json`
+
+     The server was stopped afterwards.
+  4. **Evals:** `backend/.venv/bin/python evals/eval_risk.py` (deterministic, no flags, no LLM), saved to `evals/results/mcp_migration/baseline_eval_risk.txt`. Risk 30/30; dates 19/20 (d15 known, I-017).
+  5. **Live evals, not run.** Both need the backend's Groq key, and `eval_hitl` also needs mcp-server on :8001.
+     - `backend/.venv/bin/python evals/eval_routing.py --runs 3` (flags `--runs`, `--daily-budget`, `--out`). Writes `evals/results/<out>.jsonl`, default `routing.jsonl`, and is resumable, so a fresh run needs a new `--out`. It needs 40 cases × 3 runs = 120 LLM calls (supervisor only). Measured on the previous full run: 52,358 tokens (mean 436 per call). The script's own estimate is 450 per call, about 54K.
+     - `backend/.venv/bin/python evals/eval_hitl.py` (flags `--daily-budget`, `--limit` default 20, `--out`). Writes `evals/results/<out>.jsonl`, default `hitl.jsonl`, plus `evals/logs/<out>_server.log`. It runs 20 proposals. The token ledger's HITL server rows hold 132 calls and 75,764 tokens over 22 proposals, which matches RESULTS.md `api_server(hitl): 75764`. That's about 6 LLM calls and about 3.4K tokens per proposal, so about 120 calls and about 69K tokens. The script budgets 5,000 per proposal (100K).
+     - Together they need about 120K–155K tokens, most of the 200K/day free-tier cap. Both also append to the tracked `evals/results/token_ledger.jsonl`.
+- Alternatives: run the live evals now. Rejected: the brief says not to, and they would use most of a day's quota.
+- Consequences: step 1+ diffs against these files. The REST goldens are compared on shape, not values (I-016). Live-eval baselines remain the committed `routing.jsonl` / `hitl.jsonl` until those evals are re-run.

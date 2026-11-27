@@ -322,6 +322,36 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: narrowed to a pattern that requires a user name after the directory.
 - Follow-up: none.
 
+### I-030: Operator slip: routing "complete" was reported as "routed correctly"
+- What happened: the report said "eval_routing 40/40 routed correctly", but the raw output said `ran 40 new calls this invocation; 40/40 complete`. That counts completed calls, not correct routes.
+- Impact: a correctness claim not backed by the printed output.
+- Resolution: correctness is now taken from the results file. `routing_pre_mcp.jsonl`: `records=40 ok=40` (predicted == expected and error null; D-015).
+- Follow-up: none.
+
+### I-031: Observation: end-to-end answer shows stale and extra headlines
+- What happened: the end-to-end answer lists 2023-dated items (Manchester United / Erik ten Hag, New Micah Parsons Show, Mikal Bridges Interview) under "Latest Sports Headlines (as of 2026-11-26)". It shows 6 headlines where the REST sports golden had 5; the extra one is a BBC Sport item.
+- Impact: the end-to-end golden reflects live data and can't be compared by value.
+- Resolution: recorded as printed.
+- Follow-up: compare post-migration end-to-end output on event sequence and structure.
+
+### I-032: Observation: untracked duplicates of the live-run outputs are not committed
+- What happened: `evals/logs/hitl_pre_mcp_server.log`, `evals/results/hitl_pre_mcp.jsonl` and `evals/results/routing_pre_mcp.jsonl` are untracked duplicates of the copies in `evals/results/mcp_migration/`.
+- Impact: none.
+- Resolution: only the `mcp_migration` copies are committed. The originals were left in place and unedited.
+- Follow-up: none.
+
+### I-033: Observation: the committed HITL server log copy was redacted
+- What happened: `evals/results/mcp_migration/hitl_pre_mcp_server.log` had three lines (1, 3, 4) containing the home-directory path.
+- Impact: those lines would have published the home directory.
+- Resolution: the repo path was replaced with `<repo>`, and the content is otherwise unchanged. The original under `evals/logs/` was not edited.
+- Follow-up: none.
+
+### I-034: Process: the step 8 commit was correctly held
+- What happened: a pre-commit scan found home-directory paths in the files to be committed. No key patterns were found.
+- Impact: the commit was delayed one round trip.
+- Resolution: held and reported. Committed after redaction (I-033).
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -338,9 +368,27 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 
      The server was stopped afterwards.
   4. **Evals:** `backend/.venv/bin/python evals/eval_risk.py` (deterministic, no flags, no LLM), saved to `evals/results/mcp_migration/baseline_eval_risk.txt`. Risk 30/30; dates 19/20 (d15 known, I-017).
-  5. **Live evals, not run.** Both need the backend's Groq key, and `eval_hitl` also needs mcp-server on :8001.
+  5. **Live evals, not run** (superseded by D-015). Both need the backend's Groq key, and `eval_hitl` also needs mcp-server on :8001.
      - `backend/.venv/bin/python evals/eval_routing.py --runs 3` (flags `--runs`, `--daily-budget`, `--out`). Writes `evals/results/<out>.jsonl`, default `routing.jsonl`, and is resumable, so a fresh run needs a new `--out`. It needs 40 cases × 3 runs = 120 LLM calls (supervisor only). Measured on the previous full run: 52,358 tokens (mean 436 per call). The script's own estimate is 450 per call, about 54K.
      - `backend/.venv/bin/python evals/eval_hitl.py` (flags `--daily-budget`, `--limit` default 20, `--out`). Writes `evals/results/<out>.jsonl`, default `hitl.jsonl`, plus `evals/logs/<out>_server.log`. It runs 20 proposals. The token ledger's HITL server rows hold 132 calls and 75,764 tokens over 22 proposals, which matches RESULTS.md `api_server(hitl): 75764`. That's about 6 LLM calls and about 3.4K tokens per proposal, so about 120 calls and about 69K tokens. The script budgets 5,000 per proposal (100K).
      - Together they need about 120K–155K tokens, most of the 200K/day free-tier cap. Both also append to the tracked `evals/results/token_ledger.jsonl`.
 - Alternatives: run the live evals now. Rejected: deferred until the owner approves roughly 86K tokens of the 200K daily Groq cap, and they would use most of a day's quota.
 - Consequences: step 1+ diffs against these files. The REST goldens are compared on shape, not values (I-016). Live-eval baselines remain the committed `routing.jsonl` / `hitl.jsonl` until those evals are re-run.
+
+### D-015: Live baselines run before the migration
+- Context: the owner approved the token spend for the live evals that D-014 deferred.
+- Decision: run them on `feature/real-mcp` before any migration change. The REST server (mcp-server venv) ran on :8001. `evals/results`, `evals/logs` and `token_ledger.jsonl` were backed up first. New `--out` names kept the tracked results untouched.
+  1. **`backend/.venv/bin/python evals/eval_hitl.py --out hitl_pre_mcp`**: `eval_hitl-exit=0`. `"passed_all_checks": 20` of `"n_run": 20`: approve 8/8, edit 6/6, reject 6/6. `"itinerary_items_rows": 14`, `"audit_log_rows": 20`, `"orphan_item_rows_without_matching_approved_or_edited_audit_row": 0`. From the results file: `proposal results: 20 passed: 20`.
+  2. **`backend/.venv/bin/python evals/eval_routing.py --runs 1 --out routing_pre_mcp`**: `eval_routing-exit=0`. Correctness from the results file (predicted == expected, error null): `records=40 ok=40`. By case id: w01–w10 10/10, n01–n10 10/10, i01–i08 8/8, m01–m07 7/7, c01–c05 5/5. Model `openai/gpt-oss-120b`.
+  3. **Token delta** (`baseline_token_ledger_delta.txt`, diff header `303a304,463`): 160 lines. The HITL API server (empty label) had 120 rows and 70,501 tokens; `routing` had 40 rows and 17,439 tokens. Total: 160 rows, 87,940 tokens. The end-to-end request ran outside the eval harness and isn't in the ledger.
+  4. **End-to-end:** the backend on :8000 used the backend venv and an isolated smoke DB. One `POST /chat/stream` with body `{"message": "What's the weather in London right now, and what's the latest sports news?", "history": [], "conversation_id": "baseline-e2e-pre-mcp"}`. `curl-exit=0`. The SSE stream had 7 `status` events then `done`, with weather and sports news in the answer (I-031). Both servers were stopped afterwards (`port8000-lsof-exit=1`, `port8001-lsof-exit=1`).
+  5. **Files saved** in `evals/results/mcp_migration/`:
+     - `hitl_pre_mcp.jsonl`
+     - `hitl_pre_mcp_server.log` (redacted, I-033)
+     - `routing_pre_mcp.jsonl`
+     - `baseline_token_ledger_delta.txt`
+     - `baseline_e2e_weather_news.sse`
+
+     The tracked `token_ledger.jsonl` was restored with `git checkout`.
+- Alternatives: `eval_routing --runs 3`. Rejected to save quota: one run gives a full 40-case baseline.
+- Consequences: post-migration runs of the same commands, with new `--out` names, are compared against these numbers.

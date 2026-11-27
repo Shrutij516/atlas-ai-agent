@@ -370,6 +370,20 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: the verification file was rebuilt from scratch.
 - Follow-up: none.
 
+### I-038: Pre-redaction I-010 line reappeared in the verification file
+- What happened:
+  - Reviewer mistake: prompt 2f's section b diff range (`3bb3778..HEAD`) spans the redaction commit, so the removed old line of I-010 reappeared in the verification file. The reviewer had also told the operator both counts should be 0.
+  - Operator note: the verification file in /tmp was redacted in place for that one removed diff line. Afterwards the home-path count was 0 and the key-pattern count 0.
+- Impact: the verification file briefly contained one home-directory path.
+- Resolution: in-place redaction of that single line in the /tmp file. No repo file was touched.
+- Follow-up: the repo history of the unpushed commit 4309306 still contains the original line. Decide before pushing whether to rewrite it.
+
+### I-039: Operator slip: an unlisted check aborted the commit
+- What happened: the operator ran a path check on DECISIONS.md that the prompt didn't list. Under `set -e`, grep's no-match exit 1 aborted the script before the commit.
+- Impact: the I-038 commit was delayed one round trip.
+- Resolution: committed in a follow-up step.
+- Follow-up: run only the listed commands, and don't use `set -e` where a no-match grep is the expected result.
+
 ## Decisions
 
 ### D-014: Baseline before change

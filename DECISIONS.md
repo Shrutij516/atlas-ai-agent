@@ -248,6 +248,50 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: restored with `git checkout -- evals/results/risk_and_dates.json`. Afterwards `git status --short evals/` showed only `?? evals/results/mcp_migration/`. A backup of `evals/results` was taken first, at `/tmp/atlas-evals-results-backup`.
 - Follow-up: none.
 
+### I-018: Operator slip: an unrequested article-count one-liner crashed
+- What happened: while capturing the sports headlines golden, the operator added an extra, unrequested Python one-liner to count articles. It crashed with `IndexError: list index out of range`, because it split the file on a header separator that wasn't present.
+- Impact: none on the golden. `curl-exit=0`, and the file was already written.
+- Resolution: not re-run. The operator stopped as required, stopped the server (`lsof-exit=1`), and reported.
+- Follow-up: don't add unrequested commands to a prescribed step.
+
+### I-019: Observation: news endpoints return fewer articles than page_size
+- What happened:
+  - `baseline_rest_news_headlines_sports.json`: `page_size=8` requested, 5 articles returned, `"total_results":5`.
+  - `baseline_rest_news_local.json`: `page_size=8` requested, 5 articles returned, `"total_results":3201`.
+- Impact: the goldens hold fewer items than requested. A post-migration diff must not treat 5 as a regression.
+- Resolution: cause of the fewer-than-requested count is undetermined. The service code is captured for review in `/tmp/atlas-verify-2a.txt`.
+- Follow-up: determine whether the cap is in `mcp-server/services/newsapi.py` or upstream.
+
+### I-020: Observation: three of the five sports articles are dated 2023
+- What happened: `baseline_rest_news_headlines_sports.json` has `published_at` values `2023-12-05T12:12:06Z`, `2023-11-27T20:37:24.6381564Z` and `2023-11-27T20:37:24.3882176Z`, while the run date is 2026-11-27.
+- Impact: "top headlines" for sports includes stale items, so the golden isn't purely current news.
+- Resolution: recorded as printed.
+- Follow-up: none in step 0.
+
+### I-021: Process: raw verification output didn't reach the reviewer
+- What happened: the raw output of steps 2 to 6 of prompt 2a did not reach the reviewer in the paste.
+- Impact: the reviewer couldn't verify those artifacts from chat.
+- Resolution: delivered as a file, `/tmp/atlas-verify-2a.txt`.
+- Follow-up: deliver long raw outputs as a file.
+
+### I-022: Observation: the "technology" headlines golden was empty, so a sports golden was added
+- What happened: `baseline_rest_news_headlines.json` (topic `technology`) returned `"total_results":0,"articles":[]`.
+- Impact: that golden doesn't exercise article formatting.
+- Resolution: added `baseline_rest_news_headlines_sports.json` (`/news/headlines?topic=sports&page_size=8`). It was captured from the server on the mcp-server venv: `HTTP/1.1 200 OK`, `content-length: 2164`.
+- Follow-up: none.
+
+### I-023: Operator slip: earlier steps were answered with summaries instead of raw output
+- What happened: steps 4, 5 and 7 of prompt 1 were answered with summaries instead of raw output.
+- Impact: the reviewer couldn't verify those results.
+- Resolution: re-pasted as raw output in prompt 2a and in `/tmp/atlas-verify-2a.txt`.
+- Follow-up: none.
+
+### I-024: Reviewer mistake: the shell wasn't identified as zsh
+- What happened: the reviewer didn't tell the operator the shell was zsh, so two scripts broke on zsh quirks (I-013, I-014).
+- Impact: two broken runs and re-runs.
+- Resolution: multi-line scripts now run under bash.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

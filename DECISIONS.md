@@ -468,6 +468,57 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: recorded.
 - Follow-up: check how the backend adapter uses `structuredContent`.
 
+### I-054: Reviewer mistake: per-file article count used `grep -c` on single-line JSON
+- What happened: section l of the 3c review file used `grep -c` on single-line JSON bodies, so it can only return 0 or 1 per file.
+- Impact: the counts said nothing about articles.
+- Resolution: use `grep -o ... | wc -l`.
+- Follow-up: none.
+
+### I-055: Observation: fewer-than-page_size counts are consistent with upstream
+- What happened: the live technology headlines call returned `total_results` 1 with 1 article at `page_size` 8, and local_news returned 8 articles of `total_results` 3179.
+- Impact: fewer-than-page_size results are consistent with the upstream count, not with our code. The page_size of the local golden isn't recorded (I-027), so "5 vs 8" (I-052) can't be attributed to the server.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-056: Observation: shape check compares only with the first baseline article
+- What happened: the parity script's shape check compares each new article only with the first baseline article.
+- Impact: a field whose first baseline value is null is effectively unchecked.
+- Resolution: the limitation is now documented in the script's docstring.
+- Follow-up: none.
+
+### I-057: Observation: D-014 item 3 omitted the sports golden
+- What happened: D-014 item 3 listed five goldens and omitted `baseline_rest_news_headlines_sports.json`, which exists.
+- Impact: an incomplete list of baseline files.
+- Resolution: added one list line for it, citing I-022.
+- Follow-up: none.
+
+### I-058: Observation: bad-input error text can differ from the REST path
+- What happened: error text for bad input can differ from the REST path, with the same meaning:
+  - REST validation says "Invalid number of days. Forecast supports 1 to 5 days." with no value.
+  - The MCP tool uses the `_validate_days` wording, which includes the value.
+  - An empty city gets the service's text.
+- Impact: minor wording differences in agent-visible errors.
+- Resolution: accepted.
+- Follow-up: none.
+
+### I-059: Observation: the unexpected-exception branch isn't exercised
+- What happened: the `UNEXPECTED_ERROR` branch of the MCP server is not exercised by the parity script.
+- Impact: that path is untested.
+- Resolution: recorded.
+- Follow-up: cover it in a unit test.
+
+### I-060: Observation: the MCP server has no authentication
+- What happened: the MCP server has no authentication, like the REST app. Only the Host/Origin allowlist protects it.
+- Impact: anyone who can reach the port can call the tools.
+- Resolution: decision pending for compose: keep the port internal.
+- Follow-up: decide in the compose step.
+
+### I-061: Observation: the new MCP client path lacks timeout and connection error mapping
+- What happened: backend `_call_mcp` maps timeouts and connection failures to "Error: ..." strings. The new MCP client path has no equivalent yet.
+- Impact: without it, a server outage could surface as an exception, not a tool message.
+- Resolution: the backend client step must add it.
+- Follow-up: backend client step.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -480,6 +531,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
      - `baseline_rest_weather_current.json`
      - `baseline_rest_weather_forecast.json`
      - `baseline_rest_news_headlines.json`
+     - `baseline_rest_news_headlines_sports.json` (added later, see I-022)
      - `baseline_rest_news_local.json`
 
      The server was stopped afterwards.

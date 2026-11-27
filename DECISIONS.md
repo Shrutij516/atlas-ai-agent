@@ -447,7 +447,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-050: Observation: the news_headlines parity check proved little
 - What happened: the news_headlines parity comparison used the technology golden, which holds 0 articles. So the article fields were never compared.
 - Impact: news_headlines PASS is weak evidence.
-- Resolution: none yet. A sports golden with articles exists.
+- Resolution: the parity script now compares news_headlines against the sports golden (5 articles) and fails when a baseline has no articles. Re-run: 8/8 PASS.
 - Follow-up: compare against the sports golden.
 
 ### I-051: Observation: the shape comparison treats null as matching any type
@@ -518,6 +518,36 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Impact: without it, a server outage could surface as an exception, not a tool message.
 - Resolution: the backend client step must add it.
 - Follow-up: backend client step.
+
+### I-062: Reviewer mistake: prompt 3d didn't print the new findings commit
+- What happened: prompt 3d printed the old commit 3e41146 but not the new findings commit 193de49, so its text (I-054 to I-061 and the D-014 line) was not reviewed.
+- Impact: a review gap for one commit.
+- Resolution: prompt 4a prints it.
+- Follow-up: none.
+
+### I-063: Observation: sports article counts vary upstream
+- What happened: the sports request used page_size 8 in both the golden (I-022) and the live parity call. It returned 5 articles the first time and 8 the second.
+- Impact: counts vary upstream, and the server doesn't truncate. This narrows I-052.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-064: Observation: stale and broken items come from upstream
+- What happened: the 2023-dated items (published_at 2023-12-05 and 2023-11-27) and a "Service Not Allowed" item from a Google News feed are confirmed in the raw MCP output.
+- Impact: upstream data quality, not our code.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-065: Observation: third-party article text reaches the model unchanged
+- What happened: article descriptions are third-party text (one contains HTML list markup), and they reach the model unchanged.
+- Impact: untrusted tool output, the same as before the migration.
+- Resolution: not addressed in this migration.
+- Follow-up: none in this migration.
+
+### I-066: Observation: the "null vs str" note doesn't say which side is null
+- What happened: the parity script's note "null vs str" doesn't say which side is null.
+- Impact: cosmetic.
+- Resolution: recorded.
+- Follow-up: none.
 
 ## Decisions
 

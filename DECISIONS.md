@@ -201,7 +201,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-010: Environment: Homebrew Python returns an empty macOS version
 - What happened: Homebrew `python3.11` and the venv built from it return `platform.mac_ver()` as `('', ('', '', ''), '')` on macOS 26.2 (`sw_vers`: `ProductVersion: 26.2`, `BuildVersion: 25C56`). The uv-managed Python behind `backend/.venv` returns `('26.2', ('', '', ''), 'arm64')`. pip's truststore parses that empty string and crashes (I-009). Why Homebrew's build returns an empty version has not been determined.
 - Impact: Homebrew python3.11 can't bootstrap pip into a new venv on this machine.
-- Resolution: the user built `mcp-server/.venv` by hand with the uv Python (`/Users/<redacted>/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/python3.11`, 3.11.17, venv pip 24.0) and installed `mcp-server/requirements.txt`. Verified: `mcp-server/.venv/bin/python --version` → `Python 3.11.17`. `pyvenv.cfg`: `home = /Users/<redacted>/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin`. Freeze: `fastapi==0.165.0`, `httpx==0.29.0`, `pydantic==2.14.4`, `pydantic_core==2.50.5`, `starlette==1.10.0`, `uvicorn==0.54.0`.
+- Resolution: the user built `mcp-server/.venv` by hand with the uv Python (`<uv-python>/cpython-3.11-macos-aarch64-none/bin/python3.11`, 3.11.17, venv pip 24.0) and installed `mcp-server/requirements.txt`. Verified: `mcp-server/.venv/bin/python --version` → `Python 3.11.17`. `pyvenv.cfg`: `home = <uv-python>/cpython-3.11-macos-aarch64-none/bin`. Freeze: `fastapi==0.165.0`, `httpx==0.29.0`, `pydantic==2.14.4`, `pydantic_core==2.50.5`, `starlette==1.10.0`, `uvicorn==0.54.0`.
 - Follow-up: root cause in the Homebrew build is still open.
 
 ### I-011: Reviewer mistake: blamed the spaces in the repo path
@@ -292,6 +292,36 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: multi-line scripts now run under bash.
 - Follow-up: none.
 
+### I-025: Observation: D-014 credited the wrong reason for skipping the live evals
+- What happened: D-014's "Alternatives" line said the live evals weren't run because "the brief says not to". That credited the brief wrongly.
+- Impact: a misleading rationale in the decision log.
+- Resolution: corrected to "deferred until the owner approves roughly 86K tokens of the 200K daily Groq cap".
+- Follow-up: none.
+
+### I-026: Observation: absolute local paths in committed baseline files
+- What happened: the committed baseline files in `evals/results/mcp_migration/` and this DECISIONS section contained absolute local paths, exposing the home directory and username.
+- Impact: those paths would have been published on push.
+- Resolution: redacted before any push. The repo path became `<repo>` and the uv Python root became `<uv-python>`. Earlier sections of DECISIONS.md and all other files were left unchanged.
+- Follow-up: two other tracked files containing the home-directory path (evals/logs/hitl_server.log and evals/logs/routing_run1.log, both already on main) were reported, not changed.
+
+### I-027: Observation: golden files don't record their request parameters
+- What happened: the `baseline_rest_*.json` files hold only the `curl -i` response (status, headers, body). They don't record the request URL or `page_size`.
+- Impact: the request parameters can't be confirmed from the files alone. They're documented only in D-014 and I-016/I-019/I-022.
+- Resolution: recorded.
+- Follow-up: future goldens should save the request line alongside the response.
+
+### I-028: Operator slip: I-026 quoted the path it was meant to remove
+- What happened: the Follow-up line of I-026 quoted the literal home-directory path it was meant to remove, so the home-directory path check failed with exit 0.
+- Impact: Part A stopped before its commit.
+- Resolution: reworded the line without the path. The re-run grep printed `grep-exit=1`.
+- Follow-up: none.
+
+### I-029: Reviewer mistake: the path check was a bare substring
+- What happened: the path check matched a bare substring, so incident text that described the check tripped it twice (I-026, I-028).
+- Impact: two extra stops before the Part A commit.
+- Resolution: narrowed to a pattern that requires a user name after the directory.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -312,5 +342,5 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
      - `backend/.venv/bin/python evals/eval_routing.py --runs 3` (flags `--runs`, `--daily-budget`, `--out`). Writes `evals/results/<out>.jsonl`, default `routing.jsonl`, and is resumable, so a fresh run needs a new `--out`. It needs 40 cases × 3 runs = 120 LLM calls (supervisor only). Measured on the previous full run: 52,358 tokens (mean 436 per call). The script's own estimate is 450 per call, about 54K.
      - `backend/.venv/bin/python evals/eval_hitl.py` (flags `--daily-budget`, `--limit` default 20, `--out`). Writes `evals/results/<out>.jsonl`, default `hitl.jsonl`, plus `evals/logs/<out>_server.log`. It runs 20 proposals. The token ledger's HITL server rows hold 132 calls and 75,764 tokens over 22 proposals, which matches RESULTS.md `api_server(hitl): 75764`. That's about 6 LLM calls and about 3.4K tokens per proposal, so about 120 calls and about 69K tokens. The script budgets 5,000 per proposal (100K).
      - Together they need about 120K–155K tokens, most of the 200K/day free-tier cap. Both also append to the tracked `evals/results/token_ledger.jsonl`.
-- Alternatives: run the live evals now. Rejected: the brief says not to, and they would use most of a day's quota.
+- Alternatives: run the live evals now. Rejected: deferred until the owner approves roughly 86K tokens of the 200K daily Groq cap, and they would use most of a day's quota.
 - Consequences: step 1+ diffs against these files. The REST goldens are compared on shape, not values (I-016). Live-eval baselines remain the committed `routing.jsonl` / `hitl.jsonl` until those evals are re-run.

@@ -408,6 +408,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: the D-014 Consequences line was replaced to point at the D-015 `*_pre_mcp` files.
 - Follow-up: none.
 
+### I-044: Reviewer mistake: overstated what `Tool.run` shows
+- What happened: the reviewer said `Tool.run` shows how a tool exception becomes an error result. It only wraps the exception as `ToolError("Error executing tool <name>: <e>")` and re-raises it. The conversion to an error result happens in the server's call-tool handler, which was not printed.
+- Impact: an unverified claim about SDK error behavior.
+- Resolution: the design avoids depending on that conversion: our tools catch errors and return "Error: ..." strings.
+- Follow-up: none.
+
+### I-045: Observation: installing mcp 1.30.0 into the mcp-server venv
+- What happened: `pip install mcp==1.30.0` into the mcp-server venv added 14 packages and changed none of the six existing pins. `pip check` printed `No broken requirements found.`
+- Impact: none on the existing dependencies.
+- Resolution: recorded. mcp-server/requirements.txt was not updated at that point.
+- Follow-up: pin `mcp==1.30.0` in requirements when the MCP server is added.
+
+### I-046: Observation: when FastMCP turns on DNS-rebinding protection by itself
+- What happened: FastMCP only auto-enables localhost-only DNS-rebinding protection when the host is localhost and `transport_security` is None (server.py lines 191-195). What happens with another host and None was not read.
+- Impact: a non-localhost deployment may not get protection by default.
+- Resolution: our server always passes explicit `transport_security`.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

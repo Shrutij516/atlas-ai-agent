@@ -22,7 +22,16 @@ import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mcp_tools import TIMEOUT_MESSAGE, McpToolsError, load_mcp_tools  # noqa: E402
+from langchain_core.tools import StructuredTool  # noqa: E402
+
+from mcp_tools import (  # noqa: E402
+    EXPECTED_TOOLS,
+    INVALID_RESPONSE_MESSAGE,
+    TIMEOUT_MESSAGE,
+    McpToolsError,
+    _wrap,
+    load_mcp_tools,
+)
 
 FAKE_SERVER = Path(__file__).resolve().parent / "fake_mcp_server.py"
 FAKE_DESCRIPTIONS = {
@@ -161,3 +170,34 @@ async def test_slow_tool_hits_client_timeout(server: FakeServer) -> None:
     elapsed = time.perf_counter() - start
     assert result == TIMEOUT_MESSAGE
     assert elapsed < 3
+
+
+async def test_unreachable_server_at_load_raises_mcp_tools_error() -> None:
+    port = _free_port()  # nothing listens here
+    with pytest.raises(McpToolsError, match="Could not load tools"):
+        await load_mcp_tools(f"http://127.0.0.1:{port}/mcp", timeout_s=2)
+
+
+def _stub_remote(coroutine) -> StructuredTool:
+    return StructuredTool(
+        name="current_weather",
+        description="stub",
+        args_schema={"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        coroutine=coroutine,
+    )
+
+
+async def test_non_string_result_becomes_invalid_response() -> None:
+    async def returns_list(**kwargs):
+        return ["not", "a", "string"]
+
+    tool = _wrap(_stub_remote(returns_list), EXPECTED_TOOLS["current_weather"], "http://unused/mcp")
+    assert await tool.ainvoke({"city": "London"}) == INVALID_RESPONSE_MESSAGE
+
+
+async def test_unexpected_exception_becomes_generic_error() -> None:
+    async def raises(**kwargs):
+        raise RuntimeError("x")
+
+    tool = _wrap(_stub_remote(raises), EXPECTED_TOOLS["current_weather"], "http://unused/mcp")
+    assert await tool.ainvoke({"city": "London"}) == "Error: Request to the data service failed: RuntimeError"

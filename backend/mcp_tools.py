@@ -151,7 +151,14 @@ async def load_mcp_tools(url: str | None = None, timeout_s: float | None = None)
             }
         }
     )
-    offered = {tool.name: tool for tool in await client.get_tools()}
+    try:
+        loaded = await client.get_tools()
+    except Exception as exc:
+        # Class names only: no argument values or message text, which may hold URLs.
+        names = [type(e).__name__ for e in _leaves(exc) if not isinstance(e, BaseExceptionGroup)]
+        summary = ", ".join(dict.fromkeys(names)) or type(exc).__name__
+        raise McpToolsError(f"Could not load tools from the MCP server at {url}: {summary}") from exc
+    offered = {tool.name: tool for tool in loaded}
 
     unexpected = sorted(set(offered) - set(EXPECTED_TOOLS))
     if unexpected:

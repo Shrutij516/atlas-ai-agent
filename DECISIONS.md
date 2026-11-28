@@ -777,6 +777,36 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: recorded.
 - Follow-up: paste raw lines unedited.
 
+### I-101: Reviewer mistake: the ToolException prefix rule was wrong
+- What happened: the reviewer's rule for ToolException text ("prefix Error: unless it already starts with Error") was wrong. The adapter's text "Error executing tool ..." starts with "Error" but not "Error:", the prefix agent_events.py checks.
+- Impact: such failures would have been invisible to the error check. Test g caught it.
+- Resolution: the code now prefixes unless the text already starts with "Error:", so such messages read "Error: Error executing tool ...". Accepted: clumsy but detectable.
+- Follow-up: none.
+
+### I-102: Operator slip: the 4f report pasted an unredacted ls line
+- What happened: the 4f report pasted the ls line with the real home path instead of redacting it.
+- Impact: the home path appeared in chat. The review file itself was clean (home-path count 0).
+- Resolution: the ls command now pipes through the redaction sed.
+- Follow-up: none.
+
+### I-103: Observation: load-time server failures and two wrapper branches untested
+- What happened: `mcp_tools.load_mcp_tools` doesn't handle a server that's unreachable at load time: the adapter raises an ExceptionGroup that would reach `get_graph` and main.py raw. That's untested. Two wrapper branches are also untested: a non-string tool result, and the generic "Request to the data service failed" branch.
+- Impact: unhandled startup failure and untested code paths.
+- Resolution: fixed in this step.
+- Follow-up: none.
+
+### I-104: Observation: small port race in the MCP tests
+- What happened: tests/test_mcp_tools.py picks its port with `_free_port`: it binds, closes, then the subprocess binds. Another process could take the port in between.
+- Impact: a failure would show as "fake MCP server exited early".
+- Resolution: accepted for a local and CI test.
+- Follow-up: none.
+
+### I-105: Observation: adapter deprecation warnings confirmed at runtime
+- What happened: the 4f tests emit 16 DeprecationWarnings "Use streamable_http_client instead", from the adapter's use of mcp's `streamablehttp_client`.
+- Impact: confirms I-072 at runtime.
+- Resolution: recorded.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

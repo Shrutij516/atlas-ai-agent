@@ -142,6 +142,11 @@ def _build_updated_history(
     ]
 
 
+# Shown to the client when the agent graph cannot be built (for example the MCP
+# server is unreachable). Fixed text: never the exception message or a URL.
+AGENT_UNAVAILABLE_DETAIL = "The data tools are unavailable. Please try again in a moment."
+
+
 def _sse_event(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
@@ -377,7 +382,12 @@ async def _stream_agent_response(
 
     _log_user_message(request.message, len(request.history))
 
-    agent = await get_agent()
+    try:
+        agent = await get_agent()
+    except Exception as exc:
+        logger.error("agent_graph_unavailable error=%s", exc, exc_info=True)
+        yield _sse_event("error", {"detail": AGENT_UNAVAILABLE_DETAIL})
+        return
     # Per-conversation, not per-request: the client generates conversation_id
     # once (e.g. crypto.randomUUID() at chat-session start) and resends it
     # every turn, so this thread_id is stable across the whole conversation —
@@ -430,7 +440,14 @@ async def _stream_approval_resume(request: ApproveRequest) -> AsyncIterator[str]
         yield _sse_event("error", {"detail": str(exc)})
         return
 
-    agent = await get_agent()
+    try:
+        agent = await get_agent()
+    except Exception as exc:
+        logger.error(
+            "agent_graph_unavailable thread_id=%s error=%s", request.thread_id, exc, exc_info=True
+        )
+        yield _sse_event("error", {"detail": AGENT_UNAVAILABLE_DETAIL})
+        return
     config = {"configurable": {"thread_id": request.thread_id}}
 
     resume_value: dict[str, Any] = {"decision": request.decision}

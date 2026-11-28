@@ -645,6 +645,76 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: exclude it from greps.
 - Follow-up: none.
 
+### I-083: Observation: `_build_graph` is called synchronously in five places
+- What happened: `_build_graph(checkpointer)` in backend/graph.py is called synchronously outside `get_graph` in five places:
+  - backend/tests/test_graph_state.py line 142
+  - evals/eval_latency.py line 77
+  - evals/eval_routing.py line 38
+  - evals/eval_compare.py line 54
+  - evals/common.py line 592
+- Impact: loading MCP tools is async, so `_build_graph` must take the tools as an argument.
+- Resolution: all five callers change in the graph step.
+- Follow-up: graph step.
+
+### I-084: Observation: graph-state test fakes `_call_mcp`, and one assertion can't fail
+- What happened: backend/tests/test_graph_state.py line 118 fakes `tools._call_mcp`, so the test needs fake async tools after the client step. Pre-existing: line 201 asserts that "current_weather" is absent from the second turn's findings. But the fake output text uses the path "/weather/current", so that assertion can't fail today.
+- Impact: the test has to be reworked, and one assertion is vacuous.
+- Resolution: recorded.
+- Follow-up: client and graph steps.
+
+### I-085: Observation: backend argument normalisation isn't in the MCP schemas
+- What happened: the baseline tools normalised model arguments in the backend:
+  - field validators;
+  - `_coerce_days` accepts str, int and float;
+  - `_normalize_text` takes the first element of a list.
+
+  The MCP tool schemas don't carry these validators.
+- Impact: whether the server accepts int days or a list city is unproven.
+- Resolution: probed in the next step.
+- Follow-up: none.
+
+### I-086: Observation: `get_agent()` failures break the stream with no SSE error
+- What happened: backend/main.py lines 380 and 433 call `await get_agent()` outside any try block in both streaming paths. If building the graph fails (for example, the MCP server is unreachable on first use), the exception is raised after the response has started. `/chat` catches it (lines 492-504). Found by reading source.
+- Impact: the client gets a broken stream and no SSE error event.
+- Resolution: to be handled in the graph step.
+- Follow-up: graph step.
+
+### I-087: Observation: adapter 0.1.14 raises on validation errors and when the server is down
+- What happened: in the 4d probe, a server-side validation error raised `ToolException`, and a stopped server raised `ExceptionGroup` within 0.01 s.
+- Impact: neither is an "Error:" string.
+- Resolution: the wrapper must catch both. Whether LangGraph's ToolNode would handle them by default was not tested.
+- Follow-up: client step.
+
+### I-088: Observation: adapter 0.1.14 imports server-side mcp modules
+- What happened: adapter 0.1.14 tools.py imports `mcp.server.fastmcp` modules (lines 19-20), so the backend imports server-side parts of the mcp package. The install also pulled httpx2 and httpcore2, which the reviewer didn't recognise.
+- Impact: larger dependency surface in the backend.
+- Resolution: their required-by is checked in this step.
+- Follow-up: none.
+
+### I-089: Reviewer mistake: the 4d probe compared top-level parameter keys one way only
+- What happened: the 4d probe compared top-level parameter keys in one direction only: extra keys in the MCP schema. A key present in the baseline and missing from the MCP schema wouldn't be reported. Properties, types, descriptions and required were compared in both directions.
+- Impact: a gap in the reviewer's spec.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-090: Operator slip: the 4d report summarised probe output
+- What happened: the 4d report summarised probe output ("key lines", filtered JSON) instead of pasting raw output.
+- Impact: the reviewer had to rely on the file.
+- Resolution: the full file matched the summary.
+- Follow-up: none.
+
+### I-091: Operator slip: 4d report wrongly called I-078 unnecessary
+- What happened: the 4d report said I-070 and I-078 aren't needed on adapter 0.1.14. That's wrong for I-078: the non-string status checks still exist in the code. Only the trigger (list content) is absent on the pinned adapter.
+- Impact: a misleading conclusion.
+- Resolution: both entries stand.
+- Follow-up: none.
+
+### I-092: Environment: /tmp files aren't visible in the attach dialog
+- What happened: files in /tmp aren't visible in the attach dialog.
+- Impact: review files couldn't be attached directly.
+- Resolution: review files are copied to the Desktop to attach.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

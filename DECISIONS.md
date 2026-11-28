@@ -609,6 +609,42 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: regenerated from scratch.
 - Follow-up: none.
 
+### I-077: Outcome of I-074 and I-076
+- What happened: the single key-pattern match in the regenerated 4c file was the code reference in backend/graph.py (line 254 of the review file). Raw counts confirmed it: home-path 0, `gsk_` 0, exact-line check 1. The 4c file had disappeared once from /tmp, cause unknown.
+- Impact: none. It was a false positive.
+- Resolution: the file was regenerated and the match verified.
+- Follow-up: none.
+
+### I-078: Observation: non-string tool content counts as success
+- What happened: agent_events.py line 228 and the ToolTracker in evals/common.py (lines 503-507) treat non-string tool content as ok.
+- Impact: a list of text blocks (the adapter default) would hide "Error:" results.
+- Resolution: fix planned: a text-only wrapper that returns a str. Found by reading source, not by running.
+- Follow-up: client step.
+
+### I-079: Observation: the eval serializer covers only sync invoke
+- What happened: `_SerializedAgent` in evals/common.py (lines 576-585) defines only `invoke` and serializes with a threading lock.
+- Impact: async graph nodes call `ainvoke` and would bypass it. A threading lock held across an await would block the event loop.
+- Resolution: needs an async-aware version in the client step.
+- Follow-up: client step.
+
+### I-080: Observation: two different error-prefix checks
+- What happened: ToolTracker flags an "Error" prefix, while agent_events flags "Error:".
+- Impact: a pre-existing inconsistency.
+- Resolution: not addressed here.
+- Follow-up: none.
+
+### I-081: Observation: an mcp_app.py comment will go stale
+- What happened: mcp-server/mcp_app.py line 42 has a comment about the backend `_call_mcp` ValueError branch.
+- Impact: it goes stale in the client step.
+- Resolution: recorded.
+- Follow-up: update the comment in the client step.
+
+### I-082: Observation: evals/.work/baseline shows up in repo-wide greps
+- What happened: evals/.work/baseline holds a full pre-MCP copy, so repo-wide greps return its hits too.
+- Impact: noisy or misleading grep results.
+- Resolution: exclude it from greps.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

@@ -25,3 +25,7 @@ aiosqlite==0.20.0
 # Agent-step events to Kafka/Redpanda (agent_events.py). Prebuilt wheels
 # bundle librdkafka (incl. linux aarch64), so the slim image needs no compiler.
 confluent-kafka==2.12.1
+# MCP client. Pinned exact: langchain-mcp-adapters 0.1.14 is verified to import with
+# langchain-core 0.3.86; 0.2.0 does not (it imports langchain_core.messages.content).
+mcp==1.30.0
+langchain-mcp-adapters==0.1.14

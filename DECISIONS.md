@@ -715,6 +715,68 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: review files are copied to the Desktop to attach.
 - Follow-up: none.
 
+### I-093: Outcome of I-085 (4e probe 2)
+- What happened: with adapter 0.1.14, the MCP path:
+  - rejects int and float `days` and a list `city` with `ToolException` (string_type validation errors);
+  - returns an "Error:" string for an empty city;
+  - silently ignores an unknown extra key.
+
+  The baseline input models used `extra="forbid"` and accepted int, float and list through their validators.
+- Impact: model calls that worked before would now fail, and unknown keys would pass silently.
+- Resolution: client-side validation with the existing input models restores both behaviours.
+- Follow-up: implemented in backend/mcp_tools.py.
+
+### I-094: Outcome of I-088: httpx2 and httpcore2 come from langsmith
+- What happened: `pip show` lists httpx2 and httpcore2 as required by langsmith, and they were already installed before the downgrade ("Requirement already satisfied"). Package metadata names them the httpx authors' next-generation client.
+- Impact: not caused by the adapter or mcp.
+- Resolution: recorded. Not audited.
+- Follow-up: none.
+
+### I-095: Observation: fresh-venv installs resolve newer unpinned versions
+- What happened: fresh-venv installs resolve newer versions of unpinned dependencies than backend/.venv:
+
+  | Package | fresh venv | backend/.venv |
+  |---|---|---|
+  | httpx | 0.29.0 | 0.28.1 |
+  | pydantic | 2.14.4 | 2.14.1 |
+  | starlette | 1.10.0 | 1.7.0 |
+  | langsmith | 0.16.2 | 0.14.7 |
+
+  pytest passes in both (47 passed each).
+- Impact: the eval baselines were measured on backend/.venv, so a CI or Docker build may run different versions.
+- Resolution: recorded. Related to I-015.
+- Follow-up: none.
+
+### I-096: Observation: `ALL_TOOLS` has no users
+- What happened: `ALL_TOOLS` in backend/tools.py (line 409) has no users in the repo's Python files (grep).
+- Impact: it references the REST wrappers the migration removes.
+- Resolution: recorded.
+- Follow-up: remove with the REST wrappers.
+
+### I-097: Observation: eval_routing builds the whole graph to get the supervisor
+- What happened: evals/eval_routing.py line 38 builds the whole graph, sub-agents included, to extract the supervisor node. Its docstring promises that no tools run.
+- Impact: once tools are passed into `_build_graph`, it needs stub tools so it stays offline.
+- Resolution: recorded.
+- Follow-up: graph step.
+
+### I-098: Observation: the HITL eval will need the MCP server running
+- What happened: evals/eval_hitl.py starts the real backend, which builds the graph on its first request. After the graph step, building the graph needs the MCP server reachable, even for itinerary-only runs. Before, tool bodies only reached the data service when a weather or news tool ran (read from tools.py and graph.py).
+- Impact: the post-change HITL run needs the MCP server running at `MCP_SERVER_URL`.
+- Resolution: recorded.
+- Follow-up: graph step and eval re-run.
+
+### I-099: Observation: latency results may not be comparable after the change
+- What happened: evals/eval_latency.py (line 77) and evals/eval_compare.py (line 54) call `_build_graph` inside async functions, so they can await tool loading. Once the weather and news nodes become async, "parallel vs sequential" in eval_latency likely measures a different mechanism from the baseline numbers. Sync nodes are expected to run in an executor under async execution; not verified.
+- Impact: latency results before and after the change may not be comparable.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-100: Operator slip: the 4e report condensed raw output again
+- What happened: the 4e report condensed raw outputs again (pip show lines, probe lines) and hand-edited one ls line.
+- Impact: same pattern as I-090.
+- Resolution: recorded.
+- Follow-up: paste raw lines unedited.
+
 ## Decisions
 
 ### D-014: Baseline before change

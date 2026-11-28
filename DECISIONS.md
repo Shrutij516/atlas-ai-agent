@@ -585,6 +585,30 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: recorded.
 - Follow-up: none.
 
+### I-073: Observation: langchain-mcp-adapters 0.2.0 fails to import on langchain-core 0.3.86
+- What happened: importing the adapter's tools module failed with `ModuleNotFoundError: No module named 'langchain_core.messages.content'`. The pip resolver and pip check had accepted the pair, so they aren't proof of runtime compatibility (I-006, I-067).
+- Impact: the packages are installed in the backend venv but unusable. The adapter probe was skipped.
+- Resolution: recorded. backend/requirements.txt is not updated.
+- Follow-up: choose another integration path for the backend client.
+
+### I-074: Reviewer mistake: the key-pattern grep matches variable names
+- What happened: the key-pattern grep matches variable names such as `groq_api_key=`, so a count above 0 can be a false positive.
+- Impact: the 4c review file showed a count of 1.
+- Resolution: its outcome is recorded in a later entry.
+- Follow-up: none.
+
+### I-075: Operator slip: an unlisted command was used to locate the key-pattern match
+- What happened: an unlisted command was run to locate the key-pattern match, and its result was reported as a summary, not raw output.
+- Impact: a deviation from "run only the listed commands".
+- Resolution: recorded. The check was re-run with listed commands.
+- Follow-up: none.
+
+### I-076: Environment: the 4c review file disappeared from /tmp
+- What happened: the 4c review file in /tmp disappeared between steps. The cause is unknown.
+- Impact: the key-match checks could not run, and the file had to be regenerated.
+- Resolution: regenerated from scratch.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

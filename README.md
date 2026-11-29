@@ -442,6 +442,27 @@ backend/.venv/bin/python evals/eval_hitl.py
 backend/.venv/bin/python evals/report.py     # regenerates evals/results.json and evals/RESULTS.md
 ```
 
+## MCP integration
+
+`mcp-server` is a real MCP server. It uses the official Python SDK (FastMCP) and serves four tools over streamable HTTP at `/mcp`: `current_weather`, `weather_forecast`, `news_headlines` and `local_news`. They call OpenWeatherMap and NewsAPI through the same service code as before.
+
+The backend is an MCP client. It uses `langchain-mcp-adapters` to list the tools when the graph is first built and gives them to the weather and news sub-agents. If the MCP server cannot be reached at that point, the chat returns "The data tools are unavailable. Please try again in a moment." and the next request tries again.
+
+`propose_itinerary_item` stays a local tool. It writes to SQLite behind human approval and is not a data lookup (D-020).
+
+What was checked:
+
+- The tool list and the shape of each tool's output match the former REST routes (`evals/check_mcp_parity.py`, 8 of 8 checks).
+- The risk, human-approval and routing evals give the same results as the pre-change baseline (D-016).
+
+Limits:
+
+- `langchain-mcp-adapters` is pinned to 0.1.14 because 0.2.0 fails to import with the pinned `langchain-core` 0.3.86 (I-073). This version opens a new MCP session per tool call (I-069) and uses a deprecated streamable HTTP client from the SDK, which prints deprecation warnings (I-072, I-105).
+- `/mcp` has no authentication. The server is meant to stay on the internal network, and Compose does not publish its port (I-060, D-018).
+- Article text from NewsAPI reaches the model unchanged.
+- The parity check compares tool schemas and output shapes, not values. Live weather and news change over time.
+- The routing eval uses stub data tools, so it cannot detect a fault on the MCP path (D-016).
+
 ## Project Structure
 
 ```

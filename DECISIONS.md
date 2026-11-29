@@ -1003,7 +1003,25 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-138: Observation found in review: compose health depends on /health on 8001
 - What happened: the compose healthchecks and depends_on service_healthy call GET /health on port 8001. The /health route shown in the 4n output is in the REST app (mcp-server/main.py line 98).
 - Impact: removing the REST app without a replacement would stop the compose stack from starting.
-- Resolution: 4o adds /health to mcp-server/mcp_app.py before the REST app is removed; whether mcp_app.py already had one is checked in 4o step 2e.
+- Resolution: 4o adds /health to mcp-server/mcp_app.py before the REST app is removed; whether mcp_app.py already had one is checked in 4o step 2e. Correction: see I-139; no /health route was needed.
+- Follow-up: none.
+
+### I-139: Reviewer mistake: mcp_app.py already had a /health route
+- What happened: the 4n greps searched for @app.get and @router but not custom_route, so the reviewer concluded mcp-server/mcp_app.py had no /health route. It already defines one (mcp-server/mcp_app.py lines 127 to 129, 4o step 2e), and the parity script checks GET /health (check e).
+- Impact: the premise of I-138 was wrong: removing the REST app does not remove the compose healthcheck target.
+- Resolution: Claude Code found this at 4o step 2e and did not add a duplicate route.
+- Follow-up: none.
+
+### I-140: Reviewer mistake: live_check.sh assumed a list of tools
+- What happened: live_check.sh assumed load_mcp_tools() returns a list. It returns a dict keyed by tool name, so the print line raised AttributeError after the load had succeeded.
+- Impact: the four names were not printed.
+- Resolution: the print line is changed to print(len(tools), sorted(tools)) in 4p.
+- Follow-up: none.
+
+### I-141: Reviewer mistake: indented script text in the 4o prompt
+- What happened: the 4o prompt indented the script text by three spaces, which breaks the PY heredoc terminator.
+- Impact: the script as given would not have run.
+- Resolution: Claude Code wrote the file without the indent and said so.
 - Follow-up: none.
 
 ## Decisions

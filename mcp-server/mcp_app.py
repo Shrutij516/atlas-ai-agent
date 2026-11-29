@@ -1,9 +1,9 @@
 """Atlas tools as a real MCP server (FastMCP, streamable HTTP).
 
 Serves the MCP tools over streamable HTTP, by default on port 8001.
-Tool names, descriptions and argument schemas match the backend's LangChain
-tools (evals/results/mcp_migration/baseline_tool_schemas.json). Each tool
-returns the same JSON text the backend builds today from the REST "data"
+Tool names, descriptions and argument schemas match the former backend tools
+(evals/results/mcp_migration/baseline_tool_schemas.json). As checked by evals/check_mcp_parity.py,
+each tool returns JSON text with the same shape as the former REST routes' "data"
 object, or an "Error: ..." string; tools never raise.
 
     python mcp_app.py

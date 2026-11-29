@@ -1036,6 +1036,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: the full outputs are in the 4p review file.
 - Follow-up: none.
 
+### I-144: Reviewer gap: Docker check did not test the daemon
+- What happened: the 4q stop rule checked only docker --version and docker compose version, which pass when the Docker daemon is down. Docker Desktop was not running.
+- Impact: the 4q image check failed at the build step and proved nothing about the image.
+- Resolution: 4r checks the daemon with docker info first.
+- Follow-up: none.
+
+### I-145: Reviewer mistake: Docker check read health too early
+- What happened: the 4q docker_check.sh waited 25 seconds before reading the health status, but the compose healthcheck interval is 30 seconds and the service has no start_period. Claude Code's reasoning is that Docker runs the first check one interval after the start, so the status would still read "starting".
+- Impact: the check could fail on a working container.
+- Resolution: the 4r script polls every 10 seconds for up to 120 seconds and prints each status.
+- Follow-up: none.
+
+### I-146: Claude Code slip: two unlisted commands in 4q
+- What happened: 4q ran two unlisted commands: py_compile on mcp-server/mcp_app.py (exit 0) and a sed of lines 1 to 10.
+- Impact: none; both read-only.
+- Resolution: disclosed in the report.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

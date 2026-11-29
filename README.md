@@ -451,16 +451,19 @@ atlas-ai-agent/
 ├── mcp-server/
 │   ├── mcp_app.py              # FastMCP server: four tools and /health
 │   ├── config.py               # Environment config
+│   ├── logging_config.py       # Logging setup
 │   ├── requirements.txt
 │   ├── .env.example
 │   └── services/
+│       ├── errors.py           # ServiceError type
 │       ├── openweather.py      # OpenWeatherMap client + geocoding
 │       └── newsapi.py          # NewsAPI client
 ├── backend/
 │   ├── main.py                 # FastAPI app: /chat, /chat/stream, /approve, /audit-log
 │   ├── agent.py                # Re-exports graph.py's compiled graph as get_agent()
 │   ├── graph.py                # LangGraph StateGraph: supervisor, sub-agents, aggregator
-│   ├── tools.py                # 5 tools; propose_itinerary_item calls interrupt()
+│   ├── tools.py                # propose_itinerary_item (local; calls interrupt())
+│   ├── mcp_tools.py            # Loads the four data tools from the MCP server (langchain-mcp-adapters)
 │   ├── db.py                   # SQLite helpers: itinerary_items, audit_log tables
 │   ├── risk.py                 # Deterministic (no LLM) itinerary risk assessment
 │   ├── prompts.py              # Atlas system prompt (used by the aggregator)
@@ -510,14 +513,24 @@ services:
   mcp-server:
     build: ./mcp-server
     env_file: ./mcp-server/.env
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_ALLOWED_HOSTS: "127.0.0.1:*,localhost:*,[::1]:*,mcp-server:*"
     expose:
       - "8001"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 10s
 
   backend:
     build: ./backend
@@ -620,7 +633,7 @@ docker compose down
 | Problem | Likely cause | Fix |
 |---------|--------------|-----|
 | `GROQ_API_KEY is not set` | Missing backend `.env` | Copy `backend/.env.example` → `.env` and add your key |
-| `Could not reach the MCP server` | MCP server not running | Start `mcp-server` on port 8001 before the backend |
+| `The data tools are unavailable` | `mcp-server` is not running or not reachable (the backend log shows `agent_graph_unavailable`) | Start `mcp-server` on port 8001 before the backend; in Compose, check that `docker compose ps` shows it healthy |
 | OpenWeatherMap 401 | Key not activated yet | Wait up to 2 hours after signup |
 | NewsAPI rate limit | Free tier exceeded (100/day) | Wait until reset or upgrade plan |
 | Groq `tool_use_failed` | Model tool-call format issue | Ensure `GROQ_MODEL` is set to a model that supports tool calling (default: `openai/gpt-oss-120b`) |

@@ -870,7 +870,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-116: Claude Code slip: wrong conversation_id in the 4i live check
 - What happened: the 4i live check used conversation_id post-e2e-mcp instead of the baseline's baseline-e2e-pre-mcp, against the instruction to change only the URL and the output names.
 - Impact: harmless, because the smoke DB was empty.
-- Resolution: re-run with the baseline id in 4j.
+- Resolution: re-run with the baseline id in 4j (done).
 - Follow-up: none.
 
 ### I-117: Reviewer gap: D-015 did not record the exact e2e commands
@@ -881,9 +881,27 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 
 ### I-118: Defect (reviewer miss): every MCP tool start fired twice
 - What happened: the live run showed every MCP tool start twice: 9 status events against the baseline's 7, and 4 agent_tool_selected log lines (lines 122 to 125 of the backend log) for 2 tool calls, while the MCP server counted 2 CallToolRequests. The tool ran once; the events fired twice.
-- Cause (unproven until the 4j test): mcp_tools._wrap in backend/mcp_tools.py calls remote.ainvoke(args) inside the wrapper tool, which inherits the callbacks and starts a nested tool run. The reviewer approved this design without considering nested events, and the fake-server tests did not check events.
+- Cause (confirmed by the 4j test): mcp_tools._wrap in backend/mcp_tools.py calls remote.ainvoke(args) inside the wrapper tool, which inherits the callbacks and starts a nested tool run. The reviewer approved this design without considering nested events, and the fake-server tests did not check events.
 - Impact if left: duplicate status events, duplicate Kafka events (backend/agent_events.py) and double counted tool calls in the eval trackers.
-- Resolution: 4j step 2 (test first, then fix).
+- Resolution: commit 7aec6a5: _wrap now calls remote.ainvoke(args, config={"callbacks": []}); two new tests failed before it (2 starts, 4 events) and pass after; live run now has 7 status events then done, 2 tool lines and 2 CallToolRequests.
+- Follow-up: note that the empty callbacks list also hides the inner run from tracing and from on_tool_error; the wrapper already turns every failure into an Error: string.
+
+### I-119: Claude Code slip: unlisted pytest flag in 4j
+- What happened: the 4j report ran the step 2b and 2d tests with -p no:warnings, which the prompt did not list.
+- Impact: it only hides the warnings summary.
+- Resolution: disclosed in the report. Accepted.
+- Follow-up: none.
+
+### I-120: Reviewer gap: lsof -i output showed the local username
+- What happened: the 4j prompt asked for lsof -i output, which prints the local username in the USER column. The review file had no /Users path (count 0) but contained the username.
+- Impact: the username appeared in the review file.
+- Resolution: prompts now use lsof -ti.
+- Follow-up: none.
+
+### I-121: Observation: stale-headline claim in the 4j report was unproven
+- What happened: the 4j report said the headlines are the same stale 2023 items as in the baseline (I-031). The baseline SSE was not in the review file, so this was unproven.
+- Impact: an unchecked claim in the report.
+- Resolution: checked in step 3 of 4k.
 - Follow-up: none.
 
 ## Decisions

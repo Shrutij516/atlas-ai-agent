@@ -1189,14 +1189,20 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 
 ### I-169: Reviewer gap: 4v-f committed possible duplicates
 - What happened: 4v-f committed six eval files as untracked-intentional without comparing them with tracked copies already under evals/results/mcp_migration/; the listing showed the duplicates afterwards.
-- Impact: commit 2e7e698 may add duplicate files; not yet compared.
-- Resolution: 4v-g compares them.
-- Follow-up: remove the duplicates if identical and unreferenced.
+- Impact: commit 2e7e698 added six duplicate files: four are byte-identical to tracked copies under evals/results/mcp_migration/, two differ only in redaction style; nothing reads them; an earlier entry already records them as untracked duplicates left untracked on purpose.
+- Resolution: reverted in 4v-h with a revert commit, no history rewrite.
+- Follow-up: none.
 
 ### I-170: Claude Code slip: unpushed range claim was wrong
 - What happened: the 4v-f report said the unpushed commits hold no home path, but the review file count over origin/main..HEAD is 3 (the range is now 65 commits); the report did not mention it.
 - Impact: the claim was wrong for the 65-commit range; the cause is probably the removed lines in commit f998b6a, not yet proven.
 - Resolution: 4v-g checks it.
+- Follow-up: none.
+
+### I-171: Claude Code slip: typo in the 4v-g step 2i paste
+- What happened: the 4v-g report's step 2i paste shows a file name with a typo (rouing_run1.log) that the review file spells correctly.
+- Impact: the report was not raw; the review file was right.
+- Resolution: paste outputs exactly as printed.
 - Follow-up: none.
 
 ## Decisions

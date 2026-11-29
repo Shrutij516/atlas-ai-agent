@@ -373,15 +373,16 @@ cp .env.example .env               # skip if already configured
 python mcp_app.py                    # MCP endpoint: http://127.0.0.1:8001/mcp
 ```
 
-MCP endpoints:
+MCP server endpoints (streamable HTTP):
 
-| Endpoint | Description |
-|----------|-------------|
+| Endpoint or tool | Description |
+|------------------|-------------|
 | `GET /health` | Health check |
-| `GET /weather/current?city=London` | Current weather |
-| `GET /weather/forecast?city=London&days=3` | Multi-day forecast (1–5 days) |
-| `GET /news/headlines?topic=technology` | Headlines by topic |
-| `GET /news/local?city=Berlin` | Local news by city |
+| `/mcp` | MCP endpoint; the backend and any MCP client list and call the tools here |
+| `current_weather` | Current weather for a city |
+| `weather_forecast` | Multi-day forecast for a city |
+| `news_headlines` | Headlines by topic |
+| `local_news` | Local news by city |
 
 ### Terminal 2 — Backend (start second)
 
@@ -448,13 +449,10 @@ atlas-ai-agent/
 ├── README.md
 ├── .gitignore
 ├── mcp-server/
-│   ├── main.py                 # FastAPI app entry point
+│   ├── mcp_app.py              # FastMCP server: four tools and /health
 │   ├── config.py               # Environment config
 │   ├── requirements.txt
 │   ├── .env.example
-│   ├── routers/
-│   │   ├── weather.py          # /weather/current, /weather/forecast
-│   │   └── news.py             # /news/headlines, /news/local
 │   └── services/
 │       ├── openweather.py      # OpenWeatherMap client + geocoding
 │       └── newsapi.py          # NewsAPI client
@@ -557,7 +555,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["python", "mcp_app.py"]
 ```
 
 **`backend/Dockerfile`**

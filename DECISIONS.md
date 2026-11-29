@@ -861,6 +861,31 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: resolved when REST is removed and the MCP server moves to 8001.
 - Follow-up: change the port when REST is removed.
 
+### I-115: Claude Code slip: folded rows in the 4i paste
+- What happened: the 4i report folded four identical shape rows into "x4" in its paste.
+- Impact: the pasted output was not the raw output.
+- Resolution: the full output is in /tmp/atlas-4i-e2e-checks.txt and in the 4j review file.
+- Follow-up: none.
+
+### I-116: Claude Code slip: wrong conversation_id in the 4i live check
+- What happened: the 4i live check used conversation_id post-e2e-mcp instead of the baseline's baseline-e2e-pre-mcp, against the instruction to change only the URL and the output names.
+- Impact: harmless, because the smoke DB was empty.
+- Resolution: re-run with the baseline id in 4j.
+- Follow-up: none.
+
+### I-117: Reviewer gap: D-015 did not record the exact e2e commands
+- What happened: D-015 records the e2e request body but not the exact backend launch command or the curl command, so Claude Code rebuilt them from its session transcript.
+- Impact: the baseline e2e run was not reproducible from DECISIONS.md alone.
+- Resolution: the exact commands are added to D-015 item 4.
+- Follow-up: none.
+
+### I-118: Defect (reviewer miss): every MCP tool start fired twice
+- What happened: the live run showed every MCP tool start twice: 9 status events against the baseline's 7, and 4 agent_tool_selected log lines (lines 122 to 125 of the backend log) for 2 tool calls, while the MCP server counted 2 CallToolRequests. The tool ran once; the events fired twice.
+- Cause (unproven until the 4j test): mcp_tools._wrap in backend/mcp_tools.py calls remote.ainvoke(args) inside the wrapper tool, which inherits the callbacks and starts a nested tool run. The reviewer approved this design without considering nested events, and the fake-server tests did not check events.
+- Impact if left: duplicate status events, duplicate Kafka events (backend/agent_events.py) and double counted tool calls in the eval trackers.
+- Resolution: 4j step 2 (test first, then fix).
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -892,6 +917,10 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
   2. **`backend/.venv/bin/python evals/eval_routing.py --runs 1 --out routing_pre_mcp`**: `eval_routing-exit=0`. Correctness from the results file (predicted == expected, error null): `records=40 ok=40`. By case id: w01–w10 10/10, n01–n10 10/10, i01–i08 8/8, m01–m07 7/7, c01–c05 5/5. Model `openai/gpt-oss-120b`.
   3. **Token delta** (`baseline_token_ledger_delta.txt`, diff header `303a304,463`): 160 lines. The HITL API server (empty label) had 120 rows and 70,501 tokens; `routing` had 40 rows and 17,439 tokens. Total: 160 rows, 87,940 tokens. The end-to-end request ran outside the eval harness and isn't in the ledger.
   4. **End-to-end:** the backend on :8000 used the backend venv and an isolated smoke DB. One `POST /chat/stream` with body `{"message": "What's the weather in London right now, and what's the latest sports news?", "history": [], "conversation_id": "baseline-e2e-pre-mcp"}`. `curl-exit=0`. The SSE stream had 7 `status` events then `done`, with weather and sports news in the answer (I-031). Both servers were stopped afterwards (`port8000-lsof-exit=1`, `port8001-lsof-exit=1`).
+     Exact commands (added later, I-117). Backend, from `backend/`:
+     `ATLAS_DB_PATH=/tmp/atlas-smoke.db .venv/bin/python -m uvicorn main:app --port 8000`
+     Request, from the repo root:
+     `curl -sN -X POST http://127.0.0.1:8000/chat/stream -H "Content-Type: application/json" --data-raw "{\"message\": \"What's the weather in London right now, and what's the latest sports news?\", \"history\": [], \"conversation_id\": \"baseline-e2e-pre-mcp\"}" --max-time 180 > evals/results/mcp_migration/baseline_e2e_weather_news.sse`
   5. **Files saved** in `evals/results/mcp_migration/`:
      - `hitl_pre_mcp.jsonl`
      - `hitl_pre_mcp_server.log` (redacted, I-033)

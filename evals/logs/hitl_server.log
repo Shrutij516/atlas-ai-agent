@@ -1,6 +1,6 @@
-/Users/shruti/Desktop/NEW PROJECTS/inmarket-ai-builder/backend/.venv/lib/python3.11/site-packages/langgraph/checkpoint/base/__init__.py:18: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
+/Users/<redacted>/Desktop/NEW PROJECTS/inmarket-ai-builder/backend/.venv/lib/python3.11/site-packages/langgraph/checkpoint/base/__init__.py:18: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
   from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-isolated DB: /Users/shruti/Desktop/NEW PROJECTS/inmarket-ai-builder/evals/.work/hitl/atlas.db
+isolated DB: /Users/<redacted>/Desktop/NEW PROJECTS/inmarket-ai-builder/evals/.work/hitl/atlas.db
 2026-10-11 17:30:23 | INFO     | backend.main | user_message_received message=Add a 2-night trip to Lisbon from 2027-03-01 to 2027-03-03. history_length=0
 2026-10-11 17:30:24 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Lisbon', 'end_date': '2027-03-03', 'notes': '', 'start_date': '2027-03-01'}
 2026-10-11 17:30:25 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-00-9a38f4 risk=low

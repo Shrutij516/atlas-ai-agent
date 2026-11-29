@@ -462,7 +462,6 @@ Limits:
 - Article text from NewsAPI reaches the model unchanged.
 - The parity check compares tool schemas and output shapes, not values. Live weather and news change over time.
 - The routing eval uses stub data tools, so it cannot detect a fault on the MCP path (D-016).
-- In the container logs, the OpenWeather request URL includes the API key (logged by the HTTP client at INFO level, see I-176). Treat the `mcp-server` logs as sensitive.
 
 ## Project Structure
 

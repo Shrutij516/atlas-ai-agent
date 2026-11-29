@@ -1277,6 +1277,30 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: the 4z5 prompt asks for raw output per command.
 - Follow-up: re-check both with raw output in 4z5.
 
+### I-184: Reviewer mistake: 4z5 line ranges cut off log and error lines
+- What happened: the reviewer chose line ranges in 4z5 that cut off the two success logger.info calls (openweather 93, newsapi 122) and skipped ServiceError at openweather 104, 113, 118, 262 and newsapi 18, 27.
+- Impact: those lines stayed unread.
+- Resolution: read in 4z6.
+- Follow-up: end ranges at statement ends.
+
+### I-185: Operator slip: DECISIONS.md did not reach the reviewer again
+- What happened: DECISIONS.md did not reach the reviewer again, same as I-182.
+- Impact: I-179 to I-183 unverified by the reviewer.
+- Resolution: attach by hand from the Desktop copy made in 4z6.
+- Follow-up: none.
+
+### I-186: Reviewer mistake: 4z5 em-dash check ran before the new entries
+- What happened: the em-dash check in 4z5 ran before I-182 and I-183 were added.
+- Impact: current em-dash count unproven.
+- Resolution: re-run after the 4z6 commit.
+- Follow-up: none.
+
+### I-187: Reviewer mistake: 4z6 assumed mcp-server was running
+- What happened: the 4z6 prompt assumed the mcp-server container was running without checking.
+- Impact: step 3 could not run and 4z6 paused.
+- Resolution: start mcp-server alone with no build, test, then stop it.
+- Follow-up: add a container state check before any exec step.
+
 ## Decisions
 
 ### D-014: Baseline before change

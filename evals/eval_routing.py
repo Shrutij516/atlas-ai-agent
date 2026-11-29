@@ -24,6 +24,29 @@ ROUTES = ["weather", "news", "itinerary"]
 EST_TOKENS = 450  # measured ~423/call
 
 
+def _stub_mcp_tools(tools_mod) -> dict:
+    """Offline stand-ins so the graph can be built without the MCP server.
+
+    Only the supervisor node runs here, so these are never called.
+    """
+    from langchain_core.tools import StructuredTool
+
+    models = {
+        "current_weather": tools_mod.CurrentWeatherInput,
+        "weather_forecast": tools_mod.WeatherForecastInput,
+        "news_headlines": tools_mod.NewsHeadlinesInput,
+        "local_news": tools_mod.LocalNewsInput,
+    }
+
+    async def unused(**kwargs):
+        raise RuntimeError("eval_routing runs only the supervisor; data tools are stubs")
+
+    return {
+        name: StructuredTool(name=name, description=f"Stub {name}.", args_schema=model, coroutine=unused)
+        for name, model in models.items()
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
@@ -32,10 +55,10 @@ def main() -> int:
     args = ap.parse_args()
 
     model = common.load_backend_env()
-    graph, _tools, _db = common.import_backend("routing")
+    graph, tools_mod, _db = common.import_backend("routing")
     from langchain_core.messages import HumanMessage
 
-    node = graph._build_graph(None).nodes["supervisor"].bound
+    node = graph._build_graph(None, _stub_mcp_tools(tools_mod)).nodes["supervisor"].bound
     store = common.ResultStore(args.out)
     done = store.done()
     ran = 0

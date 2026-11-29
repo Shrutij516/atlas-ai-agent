@@ -70,11 +70,16 @@ async def main_async(args) -> int:
     model = common.load_backend_env()
     graph, _tools, db_path = common.import_backend("latency")
     import db
+    from mcp_tools import load_mcp_tools
 
     conn = await aiosqlite.connect(db_path)
     saver = AsyncSqliteSaver(conn)
     await saver.setup()
-    graphs = {"parallel": graph._build_graph(saver), "sequential": common.build_sequential_graph(graph, saver)}
+    mcp_tools = await load_mcp_tools()
+    graphs = {
+        "parallel": graph._build_graph(saver, mcp_tools),
+        "sequential": common.build_sequential_graph(graph, saver, mcp_tools),
+    }
     store = common.ResultStore("latency")
     done = store.done()
     ran = 0

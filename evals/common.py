@@ -581,15 +581,27 @@ class _SerializedAgent:
         self._inner = inner
 
     def invoke(self, *args, **kwargs):
+        # Still used: the itinerary node stays sync.
         with SEQ_LOCK:
             return self._inner.invoke(*args, **kwargs)
 
+    async def ainvoke(self, *args, **kwargs):
+        # The weather and news nodes are async. Take the same threading lock
+        # in an executor so the event loop is not blocked while waiting, and so
+        # sync and async sub-agents exclude each other.
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, SEQ_LOCK.acquire)
+        try:
+            return await self._inner.ainvoke(*args, **kwargs)
+        finally:
+            SEQ_LOCK.release()
 
-def build_sequential_graph(graph_mod, checkpointer):
+
+def build_sequential_graph(graph_mod, checkpointer, mcp_tools):
     original = graph_mod._build_sub_agent
     graph_mod._build_sub_agent = lambda tools, prompt: _SerializedAgent(original(tools, prompt))
     try:
-        return graph_mod._build_graph(checkpointer)
+        return graph_mod._build_graph(checkpointer, mcp_tools)
     finally:
         graph_mod._build_sub_agent = original
 

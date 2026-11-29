@@ -901,7 +901,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-121: Observation: stale-headline claim in the 4j report was unproven
 - What happened: the 4j report said the headlines are the same stale 2023 items as in the baseline (I-031). The baseline SSE was not in the review file, so this was unproven.
 - Impact: an unchecked claim in the report.
-- Resolution: 4k step 3 was inconclusive (see I-123). Settled in 4l step 1 with per-name counts and both answers; outcome: Manchester United, Micah Parsons and Mikal Bridges appear in both answers, Portnoy, Vance and Kamala appear only in the post-MCP answer, and the other baseline headlines (cricket ball catch, Big Ten CFP, Tony Romo) appear only in the baseline answer; the step 1a grep counted "ten Hag" 0 in the post-MCP file although the printed post-MCP answer shows "Erik ten Hag".
+- Resolution: 4k step 3 was inconclusive (see I-123). Settled in 4l step 1 with per-name counts and both answers; outcome: Manchester United, Micah Parsons and Mikal Bridges appear in both answers, Portnoy, Vance and Kamala appear only in the post-MCP answer, and the other baseline headlines (cricket ball catch, Big Ten CFP, Tony Romo) appear only in the baseline answer; the step 1a grep counted "ten Hag" 0 in the post-MCP file although the printed post-MCP answer shows "Erik ten Hag". The 'ten Hag' count of 0 in the post file is caused by narrow no-break spaces: the raw post answer holds 'Erik\u202ften\u202fHag' (4j review file), so a grep with a normal space finds none. It does not explain the difference in which headlines the two answers list; that cause is not established.
 - Follow-up: none.
 
 ### I-122: Reviewer gap: ls -l printed the file owner
@@ -932,6 +932,42 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - What happened: the 4k review file's "step 4a output" was run before the removal, so the file had no post-removal grep.
 - Impact: the removal was not shown to leave no references.
 - Resolution: added in 4l step 1c and 1d.
+- Follow-up: none.
+
+### I-127: Environment: /tmp/ci-venv removed again
+- What happened: /tmp/ci-venv was removed again by a /tmp cleanup, so the CI-venv pytest could not run in 4l (exit 127).
+- Impact: the last CI-venv pass was in 4k at the same code (3a35d7d); only DECISIONS.md changed since.
+- Resolution: recreated in 4m.
+- Follow-up: none.
+
+### I-128: Claude Code slip: retyped eval_risk diff line in 4l
+- What happened: the 4l report retyped part of the eval_risk diff and typed "ol" for "ok" on d13.
+- Impact: one wrong character in the report.
+- Resolution: the review file has the correct line.
+- Follow-up: none.
+
+### I-129: Observation: eval_risk d12 and d13 depend on today's date
+- What happened: eval_risk cases d12 and d13 are dated relative to today, so their lines differ from the baseline on any other day.
+- Impact: not a regression.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-130: Reviewer mistake: multi-word grep missed narrow no-break spaces
+- What happened: the 4l grep used a normal space in multi-word names, but the SSE JSON contains U+202F between words in some answers, so the count for "ten Hag" in the post file was 0.
+- Impact: per-name counts of multi-word names are unreliable.
+- Resolution: recorded in I-121.
+- Follow-up: none.
+
+### I-131: Observation: evals rewrote tracked result files
+- What happened: eval_risk and eval_hitl rewrote the tracked evals/results/risk_and_dates.json and evals/results/token_ledger.jsonl.
+- Impact: two tracked files showed as modified.
+- Resolution: restored with git checkout after the evidence was copied (same as I-017 and D-015).
+- Follow-up: none.
+
+### I-132: Reviewer gap: 4l pre and post comparison was partly unshown
+- What happened: the 4l report said the per-check pass counts of pre and post are equal, but only the post counts were in the review file, and the event comparison covered only case 0's names.
+- Impact: two comparison claims were not backed by the review file.
+- Resolution: both are printed in 4m step 1b.
 - Follow-up: none.
 
 ## Decisions
@@ -979,3 +1015,11 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
      The tracked `token_ledger.jsonl` was restored with `git checkout`.
 - Alternatives: `eval_routing --runs 3`. Rejected to save quota: one run gives a full 40-case baseline.
 - Consequences: post-migration runs of the same commands, with new `--out` names, are compared against these numbers.
+
+### D-016: Post-change evals on the MCP path
+- eval_risk (`backend/.venv/bin/python evals/eval_risk.py`): risk 30/30, dates 19/20 (d15 known, I-017). The diff against `baseline_eval_risk.txt` is the warning path line and the date-relative cases d12 and d13 only (I-129).
+- eval_hitl (`backend/.venv/bin/python evals/eval_hitl.py --out hitl_post_mcp`, `MCP_SERVER_URL=http://localhost:8002` on the command line, mcp_app on 8002): 20 of 20; approve 8/8, edit 6/6, reject 6/6; itinerary_items_rows 14; audit_log_rows 20; orphans 0; per-case pass flags equal to the baseline in all 20 cases; MCP server log 1 ListToolsRequest and 0 CallToolRequest.
+- Per-check pass counts are equal between pre and post for all 12 checks, and there are 0 event-name mismatches across 20 cases (4m step 1b).
+- Tokens: 120 rows, 67,891 (baseline 70,501).
+- Limit: the HITL scenarios use only the local itinerary tool, so they show the graph builds with MCP tools loaded and the approval flow works, but they do not call a data tool; the data tool path is covered by the 4j end to end run.
+- Files in `evals/results/mcp_migration/`: `hitl_post_mcp.jsonl`, `hitl_post_mcp_server.log`, `post_mcp_eval_risk.txt`, `post_token_ledger_delta.txt`.

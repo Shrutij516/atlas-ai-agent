@@ -1086,9 +1086,9 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Follow-up: none.
 
 ### I-152: Operator and reviewer: 4r review file attached with two flagged lines
-- What happened: the 4r review file had two key-pattern lines (110 and 256) that failed the exact-line check, so by the rule it should not have been attached; it was attached. Both lines are diff hunk headers ending in NEWSAPI_KEY= with no value after the =; verified in the file and in the cut output.
+- What happened: the 4r review file had two key-pattern lines (110 and 256) that failed the exact-line check, so by the rule it should not have been attached; it was attached. Both lines are diff hunk headers ending in the NEWSAPI key variable and an equals sign with no value after the equals sign; verified in the file and in the cut output.
 - Impact: none; no key was in the file. Cause: the exact-line check only whitelisted the groq line.
-- Resolution: from 4s the check also passes hunk header lines ending in NEWSAPI_KEY= or OPENWEATHERMAP_API_KEY=.
+- Resolution: from 4s the check also passes hunk header lines ending in the NEWSAPI key variable or the OPENWEATHERMAP key variable followed by an equals sign.
 - Follow-up: none.
 
 ### I-153: Observation: image dependencies are unpinned

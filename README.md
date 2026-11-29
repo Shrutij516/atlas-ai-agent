@@ -231,7 +231,7 @@ cp backend/.env.example backend/.env
 cd mcp-server
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8001
+python mcp_app.py                    # MCP endpoint: http://127.0.0.1:8001/mcp
 
 # 4. Start backend (terminal 2) — must be Python 3.11
 cd backend
@@ -253,7 +253,7 @@ Verify the stack is healthy:
 
 - MCP server: [http://localhost:8001/health](http://localhost:8001/health)
 - Backend: [http://localhost:8000/health](http://localhost:8000/health)
-- API docs: [http://localhost:8001/docs](http://localhost:8001/docs) and [http://localhost:8000/docs](http://localhost:8000/docs)
+- Backend API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
 
 ---
 
@@ -309,8 +309,10 @@ cp mcp-server/.env.example mcp-server/.env
 |----------|----------|-------------|
 | `OPENWEATHERMAP_API_KEY` | Yes | Your OpenWeatherMap API key |
 | `NEWSAPI_KEY` | Yes | Your NewsAPI key |
-| `HOST` | No | Bind address (default: `0.0.0.0`) |
-| `PORT` | No | Server port (default: `8001`) |
+| `MCP_HOST` | No | Bind address (default: `127.0.0.1`; the compose file sets `0.0.0.0`) |
+| `MCP_PORT` | No | Server port (default: `8001`) |
+| `MCP_ALLOWED_HOSTS` | No | Comma-separated Host header allowlist for the MCP endpoint, DNS rebinding protection (default: `127.0.0.1:*,localhost:*,[::1]:*`; the compose file adds `mcp-server:*`) |
+| `MCP_ALLOWED_ORIGINS` | No | Comma-separated Origin allowlist (default: `http://127.0.0.1:*,http://localhost:*,http://[::1]:*`) |
 | `REQUEST_TIMEOUT_SECONDS` | No | Upstream API timeout (default: `10`) |
 
 Example:
@@ -318,8 +320,6 @@ Example:
 ```env
 OPENWEATHERMAP_API_KEY=your_openweathermap_key_here
 NEWSAPI_KEY=your_newsapi_key_here
-HOST=0.0.0.0
-PORT=8001
 REQUEST_TIMEOUT_SECONDS=10
 ```
 
@@ -333,7 +333,7 @@ cp backend/.env.example backend/.env
 |----------|----------|-------------|
 | `GROQ_API_KEY` | Yes | Your Groq API key |
 | `GROQ_MODEL` | No | Groq model ID (default: `openai/gpt-oss-120b`) — must support tool calling |
-| `MCP_SERVER_URL` | No | MCP server base URL (default: `http://localhost:8001`) |
+| `MCP_SERVER_URL` | No | MCP server base URL (default: `http://localhost:8001`); the backend adds `/mcp` |
 | `HOST` | No | Bind address (default: `0.0.0.0`) |
 | `PORT` | No | Server port (default: `8000`) |
 | `REQUEST_TIMEOUT_SECONDS` | No | MCP tool call timeout (default: `15`) |
@@ -370,7 +370,7 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env               # skip if already configured
-uvicorn main:app --reload --port 8001
+python mcp_app.py                    # MCP endpoint: http://127.0.0.1:8001/mcp
 ```
 
 MCP endpoints:

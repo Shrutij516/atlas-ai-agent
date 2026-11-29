@@ -1262,8 +1262,8 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-181: Reviewer gap: 4z3 container check covered a successful request only
 - What happened: the 4z3 container check covered a successful request only, and the HTTP client puts the request URL in some error messages.
 - Impact: unknown until the 4z4 read-only check.
-- Resolution: 4z4 reads the error handling and logging code.
-- Follow-up: record the 4z4 outcome.
+- Resolution: connect error and timeout in both services, run in the container with fake keys, showed no URL, key text or fake key in the real log output (4z7 counts on the leak-test output file: 0 fake keys, 0 key parameter names, 0 host or URL text, 4 error lines).
+- Follow-up: the upstream 5xx body is logged in full (openweather line 68) and was not tested; httpx is unpinned (I-153), so message formats could change.
 
 ### I-182: Operator slip: DECISIONS.md not attached with the 4z4 paste
 - What happened: DECISIONS.md was not attached with the 4z4 paste.
@@ -1300,6 +1300,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Impact: step 3 could not run and 4z6 paused.
 - Resolution: start mcp-server alone with no build, test, then stop it.
 - Follow-up: add a container state check before any exec step.
+
+### I-188: Reviewer mistake: leak test listened on the root logger
+- What happened: the leak test listened on the root logger, but the mcp-server logger has its own stdout handler and does not propagate (logging_config.py lines 19 to 23), so the four counts were taken on empty text.
+- Impact: those counts were meaningless; the raw log in the output file was the evidence.
+- Resolution: counted on the output file in 4z7 steps 2 to 4.
+- Follow-up: check propagate before capturing logs.
+
+### I-189: Claude Code slip: 4z6 Desktop copy not gated by the checks
+- What happened: in 4z6 the Desktop copy of the review file ran in the same script as the attach checks, not gated by them.
+- Impact: none, all checks passed.
+- Resolution: gate every copy on the checks.
+- Follow-up: none.
+
+### I-190: Operator slip: DECISIONS.md did not reach the reviewer a third time
+- What happened: DECISIONS.md did not reach the reviewer a third time (same as I-182, I-185).
+- Impact: I-179 to I-187 text unverified by the reviewer.
+- Resolution: attach by hand from the Desktop copy with the file picker.
+- Follow-up: none.
 
 ## Decisions
 

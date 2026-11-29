@@ -1331,6 +1331,12 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: run only the commands listed.
 - Follow-up: none.
 
+### I-193: Environment: untracked folder reviews:evidence appeared
+- What happened: an untracked folder named reviews:evidence appeared in the working tree between the I-192 commit and the status check, origin unknown.
+- Impact: none on the push; it is untracked and not in any commit.
+- Resolution: inspected by names and counts only in 4z10.
+- Follow-up: decide keep, move or delete after the result.
+
 ## Decisions
 
 ### D-014: Baseline before change

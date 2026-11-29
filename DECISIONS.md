@@ -1157,6 +1157,12 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: from 4v, paste outputs exactly as printed.
 - Follow-up: none.
 
+### I-164: Reviewer mistake: 4v history check used the bare gsk_ prefix
+- What happened: the 4v step 2g history check searched for the bare gsk_ prefix, which also matches DECISIONS.md text about a gsk_ count (commit 89e7faf, local branch only). The stop rule fired.
+- Impact: one extra step; no key was involved (no key-shaped match, the match was 5 characters).
+- Resolution: history checks use the key-shaped pattern (gsk_ followed by 20 or more letters or digits) from now on.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

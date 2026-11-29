@@ -1212,9 +1212,15 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Follow-up: fix in a separate commit if wanted.
 
 ### I-173: Reviewer gap: no entry for why propose_itinerary_item stays local
-- What happened: the requirement to explain in DECISIONS.md why propose_itinerary_item stays local was not met until D-020; nothing in the file recorded it.
+- What happened: the requirement to explain in DECISIONS.md why propose_itinerary_item stays local was not met until D-020; a keyword search of DECISIONS.md found no entry that recorded it.
 - Impact: none on the code.
 - Resolution: D-020 written in 4x.
+- Follow-up: none.
+
+### I-174: Reviewer mistake: exit status after a pipe and step order in 4x
+- What happened: the 4x step 1a command put cut after grep, so the printed exit status was cut's, not grep's; and step 4 asked for the step 1 outputs after the edits, so the review file's step 1 block differs from the report's.
+- Impact: none; Claude Code explained both.
+- Resolution: no pipe before an exit-status echo from now on, and read-only checks are written to the review file before edits or labelled as after.
 - Follow-up: none.
 
 ## Decisions

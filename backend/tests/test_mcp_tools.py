@@ -22,6 +22,7 @@ import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from langchain_core.callbacks import AsyncCallbackHandler  # noqa: E402
 from langchain_core.tools import StructuredTool  # noqa: E402
 
 from mcp_tools import (  # noqa: E402
@@ -152,6 +153,38 @@ async def test_exception_inside_tool_becomes_error_string(server: FakeServer) ->
     result = await tools["current_weather"].ainvoke({"city": "boom"})
     assert isinstance(result, str)
     assert result.startswith("Error:")
+
+
+class ToolEventRecorder(AsyncCallbackHandler):
+    def __init__(self) -> None:
+        self.starts: list[str] = []
+        self.ends: int = 0
+
+    async def on_tool_start(self, serialized, input_str, **kwargs) -> None:
+        self.starts.append((serialized or {}).get("name", ""))
+
+    async def on_tool_end(self, output, **kwargs) -> None:
+        self.ends += 1
+
+
+async def test_one_tool_call_fires_one_start_and_one_end_callback(server: FakeServer) -> None:
+    tools = await load_mcp_tools(server.url, timeout_s=5)
+    handler = ToolEventRecorder()
+    before = len(server.calls())
+    await tools["current_weather"].ainvoke({"city": "London"}, config={"callbacks": [handler]})
+    assert len(handler.starts) == 1, handler.starts
+    assert handler.ends == 1
+    assert len(server.calls()) == before + 1
+
+
+async def test_one_tool_call_streams_one_start_and_one_end_event(server: FakeServer) -> None:
+    tools = await load_mcp_tools(server.url, timeout_s=5)
+    kinds = [
+        event["event"]
+        async for event in tools["current_weather"].astream_events({"city": "London"}, version="v2")
+    ]
+    assert kinds.count("on_tool_start") == 1, kinds
+    assert kinds.count("on_tool_end") == 1, kinds
 
 
 async def test_stopped_server_becomes_could_not_reach() -> None:

@@ -119,7 +119,9 @@ def _wrap(remote: BaseTool, model: type[BaseModel], url: str) -> StructuredTool:
         except ValidationError as exc:
             return _validation_text(name, exc)
         try:
-            result = await remote.ainvoke(args)
+            # The empty list stops the inner call from inheriting the caller's
+            # callbacks, so each tool call produces one tool event, not two.
+            result = await remote.ainvoke(args, config={"callbacks": []})
         except Exception as exc:  # noqa: BLE001 - every failure becomes a tool message
             logger.warning("mcp_tool_failed tool=%s error_type=%s", name, type(exc).__name__)
             return _error_text(exc, url)

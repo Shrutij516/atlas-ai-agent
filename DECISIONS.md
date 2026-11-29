@@ -1047,6 +1047,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Impact: the check could fail on a working container.
 - Resolution: the 4r script polls every 10 seconds for up to 120 seconds and prints each status.
 - Follow-up: none.
+- Correction: see I-149; the first health check did not wait one interval (4r review file: healthy at the second poll, about 10 seconds after the start).
 
 ### I-146: Claude Code slip: two unlisted commands in 4q
 - What happened: 4q ran two unlisted commands: py_compile on mcp-server/mcp_app.py (exit 0) and a sed of lines 1 to 10.
@@ -1057,7 +1058,43 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-147: Operator slip: 4r pasted while Docker Desktop was off
 - What happened: the 4r prompt was pasted while Docker Desktop was still off (docker info exit 1).
 - Impact: the stop rule worked and nothing changed except the log commit 8af930a.
-- Resolution: 4s re-runs the 4r steps behind a docker info gate.
+- Resolution: the 4r steps were re-run in the same prompt (4r continued) behind a docker info gate.
+- Follow-up: none.
+
+### I-148: Reviewer gap: 4s cited for a run that was 4r continued
+- What happened: the 4r prompt gave no Resolution line for I-147, so Claude Code wrote "4s re-runs the 4r steps" and D-018 cited "4s"; the run was 4r continued (the file is atlas-review-4r.txt).
+- Impact: two references named the wrong step.
+- Resolution: fixed in 4s.
+- Follow-up: none.
+
+### I-149: Reviewer mistake: I-145 repeated an unchecked claim
+- What happened: I-145 repeated Claude Code's claim that the first health check waits one interval, without checking it.
+- Impact: the 4r output shows the container healthy at the second poll, about 10 seconds after the start.
+- Resolution: correction added to I-145.
+- Follow-up: none.
+
+### I-150: Reviewer gap: docker compose down removed the whole project
+- What happened: docker_check.sh ended with docker compose down, which removes every container of the compose project and the network, not only mcp-server. The 4r output shows the frontend, backend, metrics-java, redpanda and redpanda-init containers stopped and removed and the network atlas removed; no Volume lines appear, so named volumes were not removed.
+- Impact: why those containers existed is Claude Code's guess (restart: unless-stopped), not proven.
+- Resolution: later checks use docker compose stop mcp-server and docker compose rm -f mcp-server; docker compose up -d recreates the others.
+- Follow-up: none.
+
+### I-151: Claude Code slip: first docker info gate used another form
+- What happened: the first docker info gate attempt used a different form (PIPESTATUS, which is empty in the zsh tool shell) and was rerun exactly as listed.
+- Impact: no harm.
+- Resolution: rerun as listed.
+- Follow-up: none.
+
+### I-152: Operator and reviewer: 4r review file attached with two flagged lines
+- What happened: the 4r review file had two key-pattern lines (110 and 256) that failed the exact-line check, so by the rule it should not have been attached; it was attached. Both lines are diff hunk headers ending in NEWSAPI_KEY= with no value after the =; verified in the file and in the cut output.
+- Impact: cause: the exact-line check only whitelisted the groq line.
+- Resolution: from 4s the check also passes hunk header lines ending in NEWSAPI_KEY= or OPENWEATHERMAP_API_KEY=.
+- Follow-up: none.
+
+### I-153: Observation: image dependencies are unpinned
+- What happened: the image build installed unpinned dependencies at the latest versions (uvicorn 0.55.0, httpx 0.29.0, starlette 1.10.0, pydantic 2.14.4).
+- Impact: the versions in mcp-server/.venv, where parity ran, were not compared.
+- Resolution: recorded.
 - Follow-up: none.
 
 ## Decisions
@@ -1131,7 +1168,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Dockerfile: `CMD ["python", "mcp_app.py"]` replaces `CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]`.
 - Compose, mcp-server service: `environment: MCP_HOST: 0.0.0.0` and `MCP_ALLOWED_HOSTS: "127.0.0.1:*,localhost:*,[::1]:*,mcp-server:*"`. Why: the container must bind 0.0.0.0 and accept the Host `mcp-server:8001`; the same host list passed the parity Host check after restart (4p, `Host: mcp-server:8002 -> 200`).
 - Exposure: compose has `expose: "8001"` and no `ports` for mcp-server (4n step 2g), so it is reachable only from the compose network. The MCP server has no authentication, so it stays internal.
-- Docker check (4s, `/tmp/docker_check.sh`): config-exit=0, build-exit=0, up-exit=0; health check 1 `starting`, health check 2 `healthy`; `docker compose ps` shows `"python mcp_app.py"` `Up 10 seconds (healthy)` `8001/tcp`; tools/list from inside the compose network with Host `mcp-server:8001`: `200 ['current_weather', 'local_news', 'news_headlines', 'weather_forecast']`; the same call with Host `evil.example`: 421; down-exit=0.
+- Docker check (4r continued, `/tmp/docker_check.sh`): config-exit=0, build-exit=0, up-exit=0; health check 1 `starting`, health check 2 `healthy`; `docker compose ps` shows `"python mcp_app.py"` `Up 10 seconds (healthy)` `8001/tcp`; tools/list from inside the compose network with Host `mcp-server:8001`: `200 ['current_weather', 'local_news', 'news_headlines', 'weather_forecast']`; the same call with Host `evil.example`: 421; down-exit=0.
 - Removals and proof: fastapi dropped from `mcp-server/requirements.txt` (the image built without it, pip did not install it, and the container ran healthy and served tools/list); the unused PORT setting and the unused HOST setting removed from `mcp-server/config.py` and `mcp-server/.env.example` (the live check after each removal: /health 200, tools/list 200, Host evil.example 421, `4 ['current_weather', 'local_news', 'news_headlines', 'weather_forecast']`, port free before and after).
 - CI: `.github/workflows/ci.yml` lines 47 to 55 run `docker compose config --quiet` and build only `metrics-java`, so CI does not build or start the mcp-server image.
-- Limits: the backend was not run against this container in compose yet (the end to end run is a later step). The local `mcp-server/.venv` still has fastapi installed, so only the image proves it is not needed.
+- Limits: the backend was not run against this container in compose yet (the end to end run is a later step). The local `mcp-server/.venv` still has fastapi installed, so only the image proves it is not needed. The image check called tools/list only; no tool call that reaches OpenWeather or NewsAPI was made in the container. The image build installed unpinned dependencies at their latest versions (uvicorn 0.55.0, httpx 0.29.0, starlette 1.10.0, pydantic 2.14.4); these were not compared with mcp-server/.venv.

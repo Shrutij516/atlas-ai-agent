@@ -1079,3 +1079,14 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Files in `evals/results/mcp_migration/`: `hitl_post_mcp.jsonl`, `hitl_post_mcp_server.log`, `post_mcp_eval_risk.txt`, `post_token_ledger_delta.txt`.
 - eval_routing (`backend/.venv/bin/python evals/eval_routing.py --runs 1 --out routing_post_mcp`, stub data tools, no MCP server): records 40, ok 40 (predicted == expected and error null), model `openai/gpt-oss-120b`. By case id: w01 to w10 10/10, n01 to n10 10/10, i01 to i08 8/8, m01 to m07 7/7, c01 to c05 5/5. Predicted routes equal the baseline in all 40 cases (0 rows differ). Tokens: 40 rows labelled `routing:<case>`, 17,445 (baseline 17,439); delta header `303a304,343`. Files in `evals/results/mcp_migration/`: `routing_post_mcp.jsonl`, `post_routing_ledger_delta.txt`.
 - eval_routing uses stub data tools, so it checks supervisor routing only and cannot detect a fault on the MCP path.
+
+### D-017: MCP server on port 8001, REST app removed
+- Files changed: `mcp-server/mcp_app.py` (MCP_PORT default 8002 to 8001, commit 465eb68; stale docstring line and UNEXPECTED_ERROR comment reworded, commit ebc6d70). Removed in ebc6d70: `mcp-server/main.py`, `mcp-server/routers/__init__.py`, `mcp-server/routers/news.py`, `mcp-server/routers/weather.py`.
+- Why 8001: the 8001 default already appears in `backend/config.py`, `evals/common.py`, `docker-compose.yml`, both `.env.example` files and the README (4n step 2d).
+- /health: `mcp_app.py` already defined GET /health (lines 127 to 129), so no route was added (I-139).
+- Results, live check against port 8001 with default settings (4p): /health 200 with `{"status":"ok"}`; /health with Host evil.example 200; tools/list with a good Host 200; tools/list with Host evil.example 421; backend `load_mcp_tools()` printed `4 ['current_weather', 'local_news', 'news_headlines', 'weather_forecast']`; port 8001 free before and after.
+- Parity (`mcp-server/.venv/bin/python evals/check_mcp_parity.py`, after the REST removal): a and b PASS for all four tools (8 of 8), `parity-exit=0`. The script passes MCP_PORT to the server it starts, so it still runs on 8002 and was not changed.
+- Backend tests: 69 passed.
+- Observation: GET /health answers 200 with a wrong Host header while POST /mcp answers 421; the Host check covers the MCP endpoint, not the custom /health route.
+- Leftovers shown by the greps: `fastapi` in `mcp-server/requirements.txt` (no Python file in mcp-server imports it any more); the `PORT` setting in `mcp-server/config.py` and `mcp-server/.env.example`. `logging_config.py` is still imported by `mcp_app.py` and both services.
+- Limit: Docker, compose and CI still run the old REST command (`uvicorn main:app`) until the next step.

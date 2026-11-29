@@ -988,6 +988,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: the review file has the full pytest output.
 - Follow-up: none.
 
+### I-136: Reviewer gap: recursive grep ran over .env files
+- What happened: the 4n step 2d grep ran over the whole tree, including the gitignored backend/.env and mcp-server/.env.
+- Impact: only port and URL lines matched and no key was printed, but a recursive grep over .env files can print a key line.
+- Resolution: greps over files that may include .env now use --exclude='.env'.
+- Follow-up: none.
+
+### I-137: Reviewer gap: 4n step 2j lines cut mid-word
+- What happened: the 4n step 2j regex allowed 80 characters after the match, so its lines are cut mid-word.
+- Impact: the parity incident text is not shown in full there; it is not needed for the next step.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-138: Observation found in review: compose health depends on /health on 8001
+- What happened: the compose healthchecks and depends_on service_healthy call GET /health on port 8001. The /health route shown in the 4n output is in the REST app (mcp-server/main.py line 98).
+- Impact: removing the REST app without a replacement would stop the compose stack from starting.
+- Resolution: 4o adds /health to mcp-server/mcp_app.py before the REST app is removed; whether mcp_app.py already had one is checked in 4o step 2e.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

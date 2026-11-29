@@ -1054,6 +1054,12 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: disclosed in the report.
 - Follow-up: none.
 
+### I-147: Operator slip: 4r pasted while Docker Desktop was off
+- What happened: the 4r prompt was pasted while Docker Desktop was still off (docker info exit 1).
+- Impact: the stop rule worked and nothing changed except the log commit 8af930a.
+- Resolution: 4s re-runs the 4r steps behind a docker info gate.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

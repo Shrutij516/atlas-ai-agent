@@ -1139,6 +1139,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: checked from the raw diff in the 4u review file.
 - Follow-up: none.
 
+### I-161: Reviewer mistake: 4u expected the DECISIONS key grep to exit 1
+- What happened: the 4u prompt expected the key-pattern grep on DECISIONS.md to exit 1 after the I-152 reword, but line 595 (an earlier incident) quotes the groq key variable text, so it exits 0. The prompt also called I-154's layout three fields; it has four lines.
+- Impact: none; Claude Code left line 595 alone and matched the real layout.
+- Resolution: expect exit 0 with that one hit at line 595 from now on.
+- Follow-up: none.
+
+### I-162: Claude Code slip: unlisted cat -A in 4u
+- What happened: in 4u Claude Code ran an unlisted cat -A to measure the tree comment column; it failed on macOS.
+- Impact: none; the column was measured from a neighbouring line.
+- Resolution: none needed.
+- Follow-up: none.
+
+### I-163: Claude Code slip: 4u step 4b report differed from the review file
+- What happened: the 4u report's step 4b output differs from the review file (the report shows build_graph and a build_history signature with final_messages at main.py line 424; the file shows _build_graph and _final_messages).
+- Impact: the report was not raw; the review file is the proof.
+- Resolution: from 4v, paste outputs exactly as printed.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

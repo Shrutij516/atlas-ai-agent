@@ -50,7 +50,7 @@ def _csv_env(name: str, default: str) -> list[str]:
 mcp = FastMCP(
     "atlas-tools",
     host=os.getenv("MCP_HOST", "127.0.0.1"),
-    port=int(os.getenv("MCP_PORT", "8002")),
+    port=int(os.getenv("MCP_PORT", "8001")),
     stateless_http=True,
     json_response=True,
     transport_security=TransportSecuritySettings(

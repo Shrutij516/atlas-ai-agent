@@ -1232,13 +1232,19 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-176: Observation: mcp-server container logs contain the OpenWeather key
 - What happened: the mcp-server container logs contain the OpenWeather request URL with the API key (2 lines in the 4z2 step 1a count, output only counted, never printed); in 4z every paste was filtered.
 - Impact: anyone with access to the container logs can read the key; it is unknown whether the REST version did the same.
-- Resolution: README limit line; the code fix (raise the log level of the HTTP client logger) is left for a separate commit.
-- Follow-up: fix and re-run the container check.
+- Resolution: fixed by setting the HTTP client logger to WARNING in logging_config.py; the 4z3 container check shows 0 key-shaped values and 0 request lines in the new logs.
+- Follow-up: none.
 
 ### I-177: Reviewer gap: 4z request script cut SSE lines at 600 characters
 - What happened: the 4z request script printed at most 600 characters per SSE line, so the answer of request 1 is cut off in the review file.
 - Impact: none; the proof of the tool call is the mcp-server log lines.
 - Resolution: none needed.
+- Follow-up: none.
+
+### I-178: Reviewer mistake: 4z2 attach check failed on a command header
+- What happened: the 4z2 attach check failed on line 62, the reviewer's own step 1a command header, because the text after the key name is a regex and not a key.
+- Impact: none; the file was not attached until the reviewer confirmed.
+- Resolution: from 4z3 the last check also removes the key name followed by that regex text before counting.
 - Follow-up: none.
 
 ## Decisions

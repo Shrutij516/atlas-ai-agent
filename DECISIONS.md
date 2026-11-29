@@ -825,6 +825,42 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: the DECISIONS.md diff of e2346db is included in the 4h review file.
 - Follow-up: none.
 
+### I-109: Reviewer mistake: the 4h prompt assumed the wrong baseline schema shape
+- What happened: the 4h prompt assumed evals/results/mcp_migration/baseline_tool_schemas.json holds OpenAI tool objects. It holds {description, schema}.
+- Impact: the literal comparison failed for all four tools at $.description.
+- Resolution: comparison B (convert_to_openai_tool of the MCP wrapper against convert_to_openai_tool of the REST tool in backend/tools.py) passed 4 of 4.
+- Follow-up: none.
+
+### I-110: Reviewer mistake: unquoted glob in the 4h grep
+- What happened: the 4h grep used an unquoted --include=*.py, which zsh expanded, so the command failed.
+- Impact: the grep was re-run under bash.
+- Resolution: globs now go in quotes.
+- Follow-up: none.
+
+### I-111: Claude Code slip: comparison A claim was unproven
+- What happened: comparison A in the 4h script used a first-difference function, so it reported only $.schema.additionalProperties.
+- Impact: the report's claim that this is the only difference is unproven; only the description match is proven.
+- Resolution: comparison B is the accepted proof.
+- Follow-up: none.
+
+### I-112: Claude Code slip: unrequested cleanup branch in get_graph
+- What happened: get_graph() in backend/graph.py got an unrequested branch that closes the sqlite connection and re-raises when checkpointer setup or _build_graph fails.
+- Impact: behaviour beyond the 4h prompt, untested in 4h.
+- Resolution: accepted; a test is added in 4i.
+- Follow-up: none.
+
+### I-113: Reviewer gap: the 4h review did not cover the I-106 to I-108 text
+- What happened: the 4h review file had no diff for commit 0cb203e, so the text of I-106 to I-108 was not reviewed.
+- Impact: the incident text went unreviewed for one round.
+- Resolution: added to the 4i review file.
+- Follow-up: none.
+
+### I-114: Environment: MCP_SERVER_URL still points at the REST port
+- What happened: load_mcp_tools() builds its URL from MCP_SERVER_URL, default http://localhost:8001 (the REST port), while mcp-server/mcp_app.py listens on 127.0.0.1:8002 during the side by side phase.
+- Impact: the backend and evals reach the MCP server only with MCP_SERVER_URL=http://localhost:8002 set in the environment.
+- Resolution: resolved when REST is removed and the MCP server moves to 8001.
+- Follow-up: change the port when REST is removed.
+
 ## Decisions
 
 ### D-014: Baseline before change

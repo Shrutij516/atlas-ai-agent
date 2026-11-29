@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import calendar
-import json
 from datetime import date, datetime
 from typing import Any
 
-import httpx
 from dateutil import parser as date_parser
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import StructuredTool
@@ -16,33 +14,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from config import get_settings
 from db import insert_itinerary_item, update_audit_log_decision
 from risk import assess_itinerary_risk
-
-
-def _call_mcp(path: str, params: dict[str, Any]) -> str:
-    settings = get_settings()
-    url = f"{settings.mcp_server_url}{path}"
-
-    try:
-        response = httpx.get(url, params=params, timeout=settings.request_timeout)
-        payload = response.json()
-    except httpx.TimeoutException:
-        return (
-            "Error: The data service timed out. Ask the user to try again in a moment."
-        )
-    except httpx.ConnectError:
-        return (
-            "Error: Could not reach the MCP server. "
-            "It should be running at http://localhost:8001."
-        )
-    except httpx.RequestError as exc:
-        return f"Error: Request to the data service failed — {exc}"
-    except ValueError:
-        return "Error: The data service returned an invalid response."
-
-    if response.status_code >= 400 or not payload.get("success"):
-        return f"Error: {payload.get('error', 'Unknown error from data service.')}"
-
-    return json.dumps(payload["data"], indent=2)
 
 
 def _normalize_text(value: Any, field_name: str) -> str:
@@ -230,27 +201,10 @@ class ProposeItineraryItemInput(BaseModel):
         return str(value).strip()
 
 
-def _current_weather(city: str) -> str:
-    return _call_mcp("/weather/current", {"city": city})
-
-
-def _weather_forecast(city: str, days: str) -> str:
-    days_int = _coerce_days(days)
-    return _call_mcp("/weather/forecast", {"city": city, "days": days_int})
-
-
-def _news_headlines(topic: str) -> str:
-    return _call_mcp("/news/headlines", {"topic": topic, "page_size": 8})
-
-
-def _local_news(city: str) -> str:
-    return _call_mcp("/news/local", {"city": city, "page_size": 8})
-
-
 def _build_llm() -> ChatGroq:
     # Mirrors graph.py's _build_llm. Duplicated rather than imported to avoid
-    # a tools.py <-> graph.py import cycle (graph.py imports tools for the
-    # sub-agents' tool lists).
+    # a tools.py <-> graph.py import cycle (graph.py imports
+    # propose_itinerary_item from here).
     settings = get_settings()
     settings.require_groq_key()
     return ChatGroq(
@@ -368,34 +322,6 @@ def _propose_itinerary_item(
     return confirmation
 
 
-current_weather = StructuredTool.from_function(
-    func=_current_weather,
-    name="current_weather",
-    description="Get current weather conditions for a city.",
-    args_schema=CurrentWeatherInput,
-)
-
-weather_forecast = StructuredTool.from_function(
-    func=_weather_forecast,
-    name="weather_forecast",
-    description="Get a multi-day weather forecast for a city (1 to 5 days).",
-    args_schema=WeatherForecastInput,
-)
-
-news_headlines = StructuredTool.from_function(
-    func=_news_headlines,
-    name="news_headlines",
-    description="Get top news headlines for a topic or keyword.",
-    args_schema=NewsHeadlinesInput,
-)
-
-local_news = StructuredTool.from_function(
-    func=_local_news,
-    name="local_news",
-    description="Get recent local news and events for a specific city.",
-    args_schema=LocalNewsInput,
-)
-
 propose_itinerary_item = StructuredTool.from_function(
     func=_propose_itinerary_item,
     name="propose_itinerary_item",
@@ -405,11 +331,3 @@ propose_itinerary_item = StructuredTool.from_function(
     ),
     args_schema=ProposeItineraryItemInput,
 )
-
-ALL_TOOLS = [
-    current_weather,
-    weather_forecast,
-    news_headlines,
-    local_news,
-    propose_itinerary_item,
-]

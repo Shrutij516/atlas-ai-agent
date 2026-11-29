@@ -16,14 +16,12 @@ class Settings:
     openweathermap_api_key: str
     newsapi_key: str
     host: str
-    port: int
     request_timeout: float
 
     def __init__(self) -> None:
         self.openweathermap_api_key = os.getenv("OPENWEATHERMAP_API_KEY", "").strip()
         self.newsapi_key = os.getenv("NEWSAPI_KEY", "").strip()
         self.host = os.getenv("HOST", "0.0.0.0")
-        self.port = int(os.getenv("PORT", "8001"))
         self.request_timeout = DEFAULT_TIMEOUT_SECONDS
 
     def require_openweather_key(self) -> str:

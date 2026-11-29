@@ -1195,8 +1195,8 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 
 ### I-170: Claude Code slip: unpushed range claim was wrong
 - What happened: the 4v-f report said the unpushed commits hold no home path, but the review file count over origin/main..HEAD is 3 (the range is now 65 commits); the report did not mention it.
-- Impact: the claim was wrong for the 65-commit range; the cause is probably the removed lines in commit f998b6a, not yet proven.
-- Resolution: 4v-g checks it.
+- Impact: the claim was wrong for the 65-commit range. The 3 lines are the removed lines of commit f998b6a (per-commit count in 4v-h); they are the same text already public in commit 6245446 on origin main, so the push adds no new exposure.
+- Resolution: no change needed; D-019 notes it.
 - Follow-up: none.
 
 ### I-171: Claude Code slip: typo in the 4v-g step 2i paste
@@ -1286,4 +1286,4 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Decision: rewrite only origin/main..HEAD (61 commits) before the first push, with a tree filter that redacts home paths in those three files; do not rewrite main; redact the two public logs in a new commit; accept that the old public commit keeps the path text.
 - Alternatives: rewrite main with a force push (rejected: breaks anything that has main); leave everything as is (rejected: would publish the paths again).
 - Checks: backup branch `backup/pre-path-rewrite` created first; `git diff --stat backup/pre-path-rewrite HEAD` was empty after the rewrite; the rewritten range has 0 home-path lines, 0 key-shaped gsk_ matches and 0 hex key matches; the two public logs have 0 home-path lines after the redaction commit.
-- Consequences: hashes of commits in the rewritten range changed, so hashes cited earlier in this file refer to backup/pre-path-rewrite, a local-only branch that must not be pushed; the old commit stays public; no key was involved.
+- Consequences: hashes of commits in the rewritten range changed, so hashes cited earlier in this file refer to backup/pre-path-rewrite, a local-only branch that must not be pushed; the old commit stays public; no key was involved. The redaction commit f998b6a still shows the removed path lines in its diff; that is the same text already public in 6245446.

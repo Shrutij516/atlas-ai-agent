@@ -1325,6 +1325,12 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: attach by hand with the file picker.
 - Follow-up: none.
 
+### I-192: Claude Code slip: unlisted Desktop copy in 4z8
+- What happened: in 4z8 Claude Code ran an unlisted command (refreshed the Desktop copy of DECISIONS.md) and reported its result as a summary without raw output.
+- Impact: none; the file was not changed in the repo.
+- Resolution: run only the commands listed.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

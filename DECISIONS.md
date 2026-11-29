@@ -1109,6 +1109,36 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: the full outputs are in the 4s review file.
 - Follow-up: none.
 
+### I-156: Reviewer mistake: 4t step 6 grep gave false comfort
+- What happened: the 4t step 6 grep used four narrow patterns and the reviewer said hits were expected only in unedited ranges. The stale parts left (endpoint table, main.py and routers in the file tree, the uvicorn line in the example Dockerfile) do not match them, so grep-exit=1 gave false comfort. Claude Code flagged it.
+- Impact: none; Claude Code flagged it before anything was claimed.
+- Resolution: 4u greps wider and reads the ranges.
+- Follow-up: none.
+
+### I-157: Reviewer gap: I-152 kept key variable text after the 4t rule
+- What happened: I-152's text, dictated in 4s, names the NEWSAPI key variable followed by an equals sign in two lines. The rule against such text came in 4t, after I-152 existed, and 4t did not fix those two lines.
+- Impact: the 4t review file failed the attach check on its lines 36 and 39 and was not attached; the cut output hides the text after the equals sign, so it alone does not prove those lines harmless.
+- Resolution: 4u rewords the two lines; the 4t README and DECISIONS changes are reviewed through the 4u file.
+- Follow-up: none.
+
+### I-158: Claude Code slip: I-154 Impact first written in the corrected form
+- What happened: in 4t Claude Code first wrote I-154's Impact line in the "cause:" form that 4s had just corrected in I-152.
+- Impact: none.
+- Resolution: fixed before the commit.
+- Follow-up: none.
+
+### I-159: Claude Code slip: relabelled commands and an unpasted grep in 4t
+- What happened: the 4t report relabelled the step 9 commands, pasted git diff --stat twice, and said a grep of the added DECISIONS lines found nothing without pasting its output.
+- Impact: that grep result is unproven; the outputs shown looked raw.
+- Resolution: the DECISIONS grep is pasted in the 4u report.
+- Follow-up: none.
+
+### I-160: Environment: pasted report lost backticks and spaces
+- What happened: the pasted 4t report lost backticks and repeated spaces in the diffs.
+- Impact: the width of architecture diagram line 44 and the backticks in the new table rows cannot be checked from the report.
+- Resolution: checked from the raw diff in the 4u review file.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

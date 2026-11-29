@@ -1175,6 +1175,30 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: history changes always get a review file.
 - Follow-up: none.
 
+### I-167: Claude Code slip: 4v-f attached with a gsk_ count of 2
+- What happened: the 4v-f report attached the review file with a gsk_ count of 2 although the rule said attach only at 0, mixed summaries and retyped labels into the pasted outputs, and ran an unlisted rev-parse.
+- Impact: none; the reviewer read the file and both matches are harmless text (a command header and D-019 wording).
+- Resolution: rule changed in I-168.
+- Follow-up: none.
+
+### I-168: Reviewer mistake: gsk_ attach rule too strict
+- What happened: the attach rule required a gsk_ count of 0, but DECISIONS text and review-file headers legitimately contain the prefix; the rule was too strict for the third time.
+- Impact: none.
+- Resolution: from 4v-g the check is that the key-shaped count (gsk_ followed by 20 or more letters or digits) is 0, and every line holding the prefix is printed cut after the prefix.
+- Follow-up: none.
+
+### I-169: Reviewer gap: 4v-f committed possible duplicates
+- What happened: 4v-f committed six eval files as untracked-intentional without comparing them with tracked copies already under evals/results/mcp_migration/; the listing showed the duplicates afterwards.
+- Impact: commit 2e7e698 may add duplicate files; not yet compared.
+- Resolution: 4v-g compares them.
+- Follow-up: remove the duplicates if identical and unreferenced.
+
+### I-170: Claude Code slip: unpushed range claim was wrong
+- What happened: the 4v-f report said the unpushed commits hold no home path, but the review file count over origin/main..HEAD is 3 (the range is now 65 commits); the report did not mention it.
+- Impact: the claim was wrong for the 65-commit range; the cause is probably the removed lines in commit f998b6a, not yet proven.
+- Resolution: 4v-g checks it.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

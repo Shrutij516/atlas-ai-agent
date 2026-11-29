@@ -1,6 +1,6 @@
 """Atlas tools as a real MCP server (FastMCP, streamable HTTP).
 
-Runs alongside the REST app (main.py, port 8001) during parity on port 8002.
+Serves the MCP tools over streamable HTTP, by default on port 8001.
 Tool names, descriptions and argument schemas match the backend's LangChain
 tools (evals/results/mcp_migration/baseline_tool_schemas.json). Each tool
 returns the same JSON text the backend builds today from the REST "data"
@@ -37,9 +37,8 @@ NEWS_PAGE_SIZE = 8
 DEFAULT_ALLOWED_HOSTS = "127.0.0.1:*,localhost:*,[::1]:*"
 DEFAULT_ALLOWED_ORIGINS = "http://127.0.0.1:*,http://localhost:*,http://[::1]:*"
 
-# What the backend shows today when the REST route fails unexpectedly: the route
-# re-raises, FastAPI answers 500 with a non-JSON body, and backend/tools.py's
-# _call_mcp hits its ValueError branch.
+# Returned by _run when a tool raises anything other than ServiceError. The text
+# matches what the backend showed when the former REST route failed unexpectedly.
 UNEXPECTED_ERROR = "Error: The data service returned an invalid response."
 
 

@@ -901,7 +901,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-121: Observation: stale-headline claim in the 4j report was unproven
 - What happened: the 4j report said the headlines are the same stale 2023 items as in the baseline (I-031). The baseline SSE was not in the review file, so this was unproven.
 - Impact: an unchecked claim in the report.
-- Resolution: 4k step 3 was inconclusive (see I-123). Settled in 4l step 1 with per-name counts and both answers; outcome: Manchester United, Micah Parsons and Mikal Bridges appear in both answers, Portnoy, Vance and Kamala appear only in the post-MCP answer, and the other baseline headlines (cricket ball catch, Big Ten CFP, Tony Romo) appear only in the baseline answer; the step 1a grep counted "ten Hag" 0 in the post-MCP file although the printed post-MCP answer shows "Erik ten Hag". The 'ten Hag' count of 0 in the post file is caused by narrow no-break spaces: the raw post answer holds 'Erik\u202ften\u202fHag' (4j review file), so a grep with a normal space finds none. It does not explain the difference in which headlines the two answers list; that cause is not established. The 4m offline grep of evals/results/mcp_migration/baseline_rest_news_headlines_sports.json found none of portnoy, vance or kamala (grep exit 1). This shows only that the saved snapshot does not contain them; it does not show where the post answer got them.
+- Resolution: 4k step 3 was inconclusive (see I-123). Settled in 4l step 1 with per-name counts and both answers; outcome: Manchester United, Micah Parsons and Mikal Bridges appear in both answers, Portnoy, Vance and Kamala appear only in the post-MCP answer, and the other baseline headlines (cricket ball catch, Big Ten CFP, Tony Romo) appear only in the baseline answer; the step 1a grep counted "ten Hag" 0 in the post-MCP file although the printed post-MCP answer shows "Erik ten Hag". The 'ten Hag' count of 0 in the post file is caused by narrow no-break spaces: the raw post answer holds 'Erik\u202ften\u202fHag' (4j review file), so a grep with a normal space finds none. It does not explain the difference in which headlines the two answers list; that cause is not established. The 4m offline grep of evals/results/mcp_migration/baseline_rest_news_headlines_sports.json found none of portnoy, vance or kamala (grep exit 1). This shows only that the saved snapshot does not contain them; it does not show where the post answer got them. The 4p parity live call (news_headlines, topic sports) returned 6 articles: three dated 2026-11-28 and three dated 2023 (Manchester United, Micah Parsons, Mikal Bridges), against 5 articles in the saved golden (I-050). The tool output therefore differs between calls over time. This does not identify where Portnoy, Vance or Kamala in the post answer came from.
 - Follow-up: none.
 
 ### I-122: Reviewer gap: ls -l printed the file owner
@@ -1022,6 +1022,18 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - What happened: the 4o prompt indented the script text by three spaces, which breaks the PY heredoc terminator.
 - Impact: the script as given would not have run.
 - Resolution: Claude Code wrote the file without the indent and said so.
+- Follow-up: none.
+
+### I-142: Reviewer gap: stale docstring sentence spans lines 4 to 6
+- What happened: the 4p prompt limited the docstring edit to line 3, but the stale sentence "Each tool returns the same JSON text the backend builds today from the REST data" runs across lines 4 to 6 of mcp-server/mcp_app.py (4p review file, diff context).
+- Impact: Claude Code left it and flagged it.
+- Resolution: fixed in 4q.
+- Follow-up: none.
+
+### I-143: Claude Code slip: unlisted grep and partial parity paste in 4p
+- What happened: the 4p report ran one unlisted grep (leftovers: PORT and logging_config; read-only) and pasted only the last 33 lines of the 360-line parity output.
+- Impact: the report was not the full raw output.
+- Resolution: the full outputs are in the 4p review file.
 - Follow-up: none.
 
 ## Decisions

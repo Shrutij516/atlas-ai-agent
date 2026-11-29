@@ -1205,6 +1205,18 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: paste outputs exactly as printed.
 - Follow-up: none.
 
+### I-172: Observation: README backend Compose example is stale
+- What happened: the README's example backend Compose block (published port, curl healthcheck) differs from the real backend block in docker-compose.yml (no published port, urllib healthcheck, data volume, database path, broker env).
+- Impact: the example is stale for the backend; it predates the MCP migration.
+- Resolution: left unchanged, to avoid an unrelated edit in this migration.
+- Follow-up: fix in a separate commit if wanted.
+
+### I-173: Reviewer gap: no entry for why propose_itinerary_item stays local
+- What happened: the requirement to explain in DECISIONS.md why propose_itinerary_item stays local was not met until D-020; nothing in the file recorded it.
+- Impact: none on the code.
+- Resolution: D-020 written in 4x.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -1287,3 +1299,9 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Alternatives: rewrite main with a force push (rejected: breaks anything that has main); leave everything as is (rejected: would publish the paths again).
 - Checks: backup branch `backup/pre-path-rewrite` created first; `git diff --stat backup/pre-path-rewrite HEAD` was empty after the rewrite; the rewritten range has 0 home-path lines, 0 key-shaped gsk_ matches and 0 hex key matches; the two public logs have 0 home-path lines after the redaction commit.
 - Consequences: hashes of commits in the rewritten range changed, so hashes cited earlier in this file refer to backup/pre-path-rewrite, a local-only branch that must not be pushed; the old commit stays public; no key was involved. The redaction commit f998b6a still shows the removed path lines in its diff; that is the same text already public in 6245446.
+
+### D-020: propose_itinerary_item stays a local tool
+- Context: the four data tools moved to the MCP server. propose_itinerary_item writes to the backend's own SQLite database and pauses the graph for human approval through interrupt().
+- Decision: keep it as a local backend tool; do not move it to the MCP server.
+- Alternatives: expose it from the MCP server (rejected: the write, the approval pause and the audit trail live in the backend graph and database; a remote tool would need a second path to the same database and would move the approval flow outside the graph).
+- Consequences: five tools in total, four loaded over MCP and one local; the approval flow and risk.py are unchanged.

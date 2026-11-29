@@ -884,7 +884,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Cause (confirmed by the 4j test): mcp_tools._wrap in backend/mcp_tools.py calls remote.ainvoke(args) inside the wrapper tool, which inherits the callbacks and starts a nested tool run. The reviewer approved this design without considering nested events, and the fake-server tests did not check events.
 - Impact if left: duplicate status events, duplicate Kafka events (backend/agent_events.py) and double counted tool calls in the eval trackers.
 - Resolution: commit 7aec6a5: _wrap now calls remote.ainvoke(args, config={"callbacks": []}); two new tests failed before it (2 starts, 4 events) and pass after; live run now has 7 status events then done, 2 tool lines and 2 CallToolRequests.
-- Follow-up: note that the empty callbacks list also hides the inner run from tracing and from on_tool_error; the wrapper already turns every failure into an Error: string.
+- Follow-up: The empty callbacks list stops the inner call from reporting to the caller's handlers. Tested: handler and astream_events show one start and one end. Not verified: how it interacts with LangSmith tracing or on_tool_error; the wrapper already turns every failure into an Error: string.
 
 ### I-119: Claude Code slip: unlisted pytest flag in 4j
 - What happened: the 4j report ran the step 2b and 2d tests with -p no:warnings, which the prompt did not list.
@@ -901,7 +901,37 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-121: Observation: stale-headline claim in the 4j report was unproven
 - What happened: the 4j report said the headlines are the same stale 2023 items as in the baseline (I-031). The baseline SSE was not in the review file, so this was unproven.
 - Impact: an unchecked claim in the report.
-- Resolution: checked in step 3 of 4k.
+- Resolution: 4k step 3 was inconclusive (see I-123). Settled in 4l step 1 with per-name counts and both answers; outcome: Manchester United, Micah Parsons and Mikal Bridges appear in both answers, Portnoy, Vance and Kamala appear only in the post-MCP answer, and the other baseline headlines (cricket ball catch, Big Ten CFP, Tony Romo) appear only in the baseline answer; the step 1a grep counted "ten Hag" 0 in the post-MCP file although the printed post-MCP answer shows "Erik ten Hag".
+- Follow-up: none.
+
+### I-122: Reviewer gap: ls -l printed the file owner
+- What happened: the ls -l line in the 4k prompt prints the file owner, so the local username appeared again in a pasted check line.
+- Impact: the username appeared in the 4k report.
+- Resolution: prompts now use stat -f '%z bytes %N' with the path redaction sed.
+- Follow-up: none.
+
+### I-123: Reviewer mistake: weak 4k step 3 commands
+- What happened: the 4k step 3 commands were weak: "| head" hid grep's exit status and grep -c counts lines, which on a one-line SSE answer can only be 0 or 1.
+- Impact: I-121 was not settled.
+- Resolution: replaced by per-name grep -o counts and both printed answers in 4l step 1.
+- Follow-up: none.
+
+### I-124: Claude Code slip: extra grep in 4k
+- What happened: the 4k report ran one extra read-only grep that the prompt did not list, for tools.<name> attribute uses and multi-line from-tools imports.
+- Impact: none; it found nothing extra.
+- Resolution: disclosed. Accepted.
+- Follow-up: none.
+
+### I-125: Reviewer mistake: unverified claim dictated for I-118
+- What happened: the reviewer told Claude Code to write in I-118 that the empty callbacks list also hides the inner run from tracing and from on_tool_error. That was not verified.
+- Impact: an unverified statement in DECISIONS.md for one round.
+- Resolution: reworded in I-118.
+- Follow-up: none.
+
+### I-126: Observation: no post-removal grep in the 4k review file
+- What happened: the 4k review file's "step 4a output" was run before the removal, so the file had no post-removal grep.
+- Impact: the removal was not shown to leave no references.
+- Resolution: added in 4l step 1c and 1d.
 - Follow-up: none.
 
 ## Decisions

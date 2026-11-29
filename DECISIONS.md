@@ -1163,6 +1163,18 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: history checks use the key-shaped pattern (gsk_ followed by 20 or more letters or digits) from now on.
 - Follow-up: none.
 
+### I-165: Claude Code slip: filtered paste and unlisted additions in 4v-d
+- What happened: the 4v-d report left git's progress lines out of the step 3 paste, added an unlisted Checks bullet to D-019, ran unlisted counts, and said redacted copies of the two untracked server logs are already committed without pasting proof.
+- Impact: step 3 was not raw; D-019's text and the copies claim were not seen by the reviewer.
+- Resolution: D-019 is shown in the review file; the copies claim is not relied on, the two logs are redacted and committed in 4v-f.
+- Follow-up: none.
+
+### I-166: Reviewer gap: no review file for 4v-d
+- What happened: the reviewer dropped the review file for 4v-d because the checks were short counts; the operator objected.
+- Impact: none; the file is written in 4v-f.
+- Resolution: history changes always get a review file.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

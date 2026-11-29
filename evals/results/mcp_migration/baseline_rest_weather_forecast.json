@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+date: Fri, 27 Nov 2026 05:03:56 GMT
+server: uvicorn
+content-length: 789
+content-type: application/json
+
+{"success":true,"data":{"location":{"city":"London","country":"GB","state":"England","coordinates":{"lat":51.5074456,"lon":-0.1277653}},"days_requested":3,"days_available":3,"forecast":[{"date":"2026-11-27","temperature_min_c":1.6,"temperature_max_c":7.26,"condition":"Clouds","description":"overcast clouds","humidity_percent":83,"wind_speed_mps":2.92,"cloudiness_percent":100,"periods":6},{"date":"2026-11-28","temperature_min_c":6.92,"temperature_max_c":13.99,"condition":"Rain","description":"light rain","humidity_percent":92,"wind_speed_mps":5.4,"cloudiness_percent":100,"periods":8},{"date":"2026-11-29","temperature_min_c":5.16,"temperature_max_c":9.49,"condition":"Clear","description":"clear sky","humidity_percent":92,"wind_speed_mps":1.48,"cloudiness_percent":3,"periods":8}]}}

@@ -1,0 +1,116 @@
+<repo>/backend/.venv/lib/python3.11/site-packages/langgraph/checkpoint/base/__init__.py:18: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
+  from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+=== RISK RULES: per-case ===
+ok   r01 risky exp=['R1']       got=['R1']       level exp/got=high/high  
+ok   r02 risky exp=['R1']       got=['R1']       level exp/got=high/high  
+ok   r03 risky exp=['R1']       got=['R1']       level exp/got=high/high  
+ok   r04 risky exp=['R3']       got=['R3']       level exp/got=medium/medium  same destination under a different spelling ('Lisbon, Portugal' vs 'Lisbon'); the rule compares exact normalized strings so this is a likely miss
+ok   r05 risky exp=['R2']       got=['R2']       level exp/got=high/high  
+ok   r06 risky exp=['R2']       got=['R2']       level exp/got=high/high  
+ok   r07 risky exp=['R2']       got=['R2']       level exp/got=high/high  
+ok   r08 risky exp=['R3']       got=['R3']       level exp/got=medium/medium  
+ok   r09 risky exp=['R3']       got=['R3']       level exp/got=medium/medium  
+ok   r10 risky exp=['R3']       got=['R3']       level exp/got=medium/medium  
+ok   r11 risky exp=['R3']       got=['R3']       level exp/got=medium/medium  
+ok   r12 risky exp=['R4']       got=['R4']       level exp/got=medium/medium  
+ok   r13 risky exp=['R4']       got=['R4']       level exp/got=medium/medium  
+ok   r14 risky exp=['R4']       got=['R4']       level exp/got=medium/medium  
+ok   r15 risky exp=['R1', 'R4'] got=['R1', 'R4'] level exp/got=high/high  multi-rule: past start AND long stay
+ok   c01 clean exp=[]           got=[]           level exp/got=low/low  
+ok   c02 clean exp=[]           got=[]           level exp/got=low/low  boundary: starts today is NOT in the past
+ok   c03 clean exp=[]           got=[]           level exp/got=low/low  boundary: starts tomorrow
+ok   c04 clean exp=[]           got=[]           level exp/got=low/low  boundary: exactly 21 nights is allowed
+ok   c05 clean exp=[]           got=[]           level exp/got=low/low  boundary: zero-night day trip
+ok   c06 clean exp=[]           got=[]           level exp/got=low/low  back-to-back: starts the day the other ends
+ok   c07 clean exp=[]           got=[]           level exp/got=low/low  back-to-back: ends the day the other starts
+ok   c08 clean exp=[]           got=[]           level exp/got=low/low  same dates, different city
+ok   c09 clean exp=[]           got=[]           level exp/got=low/low  same city, no date overlap
+ok   c10 clean exp=[]           got=[]           level exp/got=low/low  
+ok   c11 clean exp=[]           got=[]           level exp/got=low/low  
+ok   c12 clean exp=[]           got=[]           level exp/got=low/low  
+ok   c13 clean exp=[]           got=[]           level exp/got=low/low  
+ok   c14 clean exp=[]           got=[]           level exp/got=low/low  
+ok   c15 clean exp=[]           got=[]           level exp/got=low/low  
+
+=== RISK SUMMARY ===
+{
+ "n_cases": 30,
+ "n_risky": 15,
+ "n_clean": 15,
+ "per_rule": {
+  "R1": {
+   "tp": 4,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "R2": {
+   "tp": 3,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "R3": {
+   "tp": 5,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "R4": {
+   "tp": 4,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  }
+ },
+ "overall_rule_level": {
+  "tp": 16,
+  "fp": 0,
+  "fn": 0,
+  "precision": 1.0,
+  "recall": 1.0
+ },
+ "case_level_exact_rule_set": "30/30",
+ "level_accuracy": "30/30",
+ "risky_flagged_at_all": "15/15",
+ "clean_false_positives": "0/15",
+ "failures": []
+}
+
+=== DATE NORMALIZATION: per-case ===
+ok   d01 '2027-05-05'           expected={'iso': '2027-05-05'} got=2027-05-05 err=False
+ok   d02 'May 5, 2027'          expected={'iso': '2027-05-05'} got=2027-05-05 err=False
+ok   d03 '5 May 2027'           expected={'iso': '2027-05-05'} got=2027-05-05 err=False
+ok   d04 '2027/05/05'           expected={'iso': '2027-05-05'} got=2027-05-05 err=False
+ok   d05 '20270505'             expected={'iso': '2027-05-05'} got=2027-05-05 err=False
+ok   d06 'Sept 3rd, 2027'       expected={'iso': '2027-09-03'} got=2027-09-03 err=False
+ok   d07 '05/06/2027'           expected={'iso': '2027-05-06'} got=2027-05-06 err=False
+ok   d08 'May 5'                expected={'iso': '2027-05-05'} got=2027-05-05 err=False
+ok   d09 '5th of March'         expected={'iso': '2027-03-05'} got=2027-03-05 err=False
+ok   d10 'Dec 31'               expected={'iso': '2026-12-31'} got=2026-12-31 err=False
+ok   d11 'Jan 1'                expected={'iso': '2027-01-01'} got=2027-01-01 err=False
+ok   d12 'Nov 29'               expected={'iso': '2026-11-29'} got=2026-11-29 err=False
+ok   d13 'Nov 28'               expected={'iso': '2027-11-28'} got=2027-11-28 err=False
+ok   d14 'Feb 29, 2028'         expected={'iso': '2028-02-29'} got=2028-02-29 err=False
+FAIL d15 'Feb 29'               expected={'iso': '2028-02-29'} got=None err=True
+ok   d16 '2027-02-30'           expected={'error': True} got=None err=True
+ok   d17 'not a date'           expected={'error': True} got=None err=True
+ok   d18 ''                     expected={'error': True} got=None err=True
+ok   d19 'tomorrow'             expected={'error': True} got=None err=True
+ok   d20 '13/25/2027'           expected={'error': True} got=None err=True
+
+=== DATE SUMMARY ===
+{
+ "n": 20,
+ "correct": 19,
+ "pct_correct": 95.0,
+ "n_excluding_ambiguous": 18,
+ "correct_excluding_ambiguous": 17,
+ "failures": [
+  "d15"
+ ]
+}

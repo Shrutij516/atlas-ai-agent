@@ -2,7 +2,7 @@
 
 Atlas is a full-stack AI chat application that helps users plan trips, check live weather, stay on top of the news, and build a personal itinerary. Instead of guessing, Atlas **always fetches real data** before answering — then turns it into practical recommendations like what to pack, when to go out, or what's happening in a city. Any change to the user's saved itinerary pauses for human approval before it's written anywhere.
 
-This repo contains three services that work together: a data API (`mcp-server`), a LangGraph multi-agent backend powered by Groq (`backend`), and a browser chat UI (`frontend`). Optionally, the backend streams agent-step events through a Redpanda broker to a Java metrics service (`services/metrics-java`); see [Agent event streaming](#agent-event-streaming-and-the-metrics-service).
+This repo contains three services that work together: an MCP tool server (`mcp-server`), a LangGraph multi-agent backend powered by Groq (`backend`), and a browser chat UI (`frontend`). Optionally, the backend streams agent-step events through a Redpanda broker to a Java metrics service (`services/metrics-java`); see [Agent event streaming](#agent-event-streaming-and-the-metrics-service).
 
 ---
 
@@ -24,7 +24,7 @@ Behind the scenes, a supervisor routes each message to one or more specialist su
 |-------|------|
 | **Frontend** | Chat UI — sends messages, streams status updates, displays replies, and renders itinerary approval cards plus an audit log viewer |
 | **Backend** | Groq-powered LangGraph multi-agent graph (supervisor, specialist sub-agents, aggregator) with 5 tools; itinerary writes pause for human approval and are recorded in a SQLite audit trail |
-| **MCP Server** | REST API wrapping OpenWeatherMap and NewsAPI |
+| **MCP Server** | MCP server (official Python SDK, FastMCP, streamable HTTP) with four tools backed by OpenWeatherMap and NewsAPI |
 
 ### Agent tools
 
@@ -41,10 +41,10 @@ Behind the scenes, a supervisor routes each message to one or more specialist su
 ## Architecture
 
 ```
-┌──────────────────┐   POST /chat/stream (SSE)   ┌──────────────────┐   HTTP GET    ┌──────────────────┐
+┌──────────────────┐   POST /chat/stream (SSE)   ┌──────────────────┐   MCP (HTTP)  ┌──────────────────┐
 │                  │ ───────────────────────────► │                  │ ────────────► │                  │
 │     frontend     │                              │     backend      │               │    mcp-server    │
-│   (static HTML)  │ ◄─────────────────────────── │  (FastAPI +      │ ◄──────────── │    (FastAPI)     │
+│   (static HTML)  │ ◄─────────────────────────── │  (FastAPI +      │ ◄──────────── │    (FastMCP)     │
 │   port 3000      │   status/pending_approval/   │   LangGraph      │   JSON data   │    port 8001     │
 │                  │   done SSE events            │   multi-agent    │               │                  │
 └──────────────────┘                              │   graph + Groq)  │               └────────┬─────────┘
@@ -104,7 +104,7 @@ The backend is no longer a single ReAct agent — it's a LangGraph `StateGraph` 
 1. **User** sends a message in the browser (`frontend/index.html`), tagged with a `conversation_id` that stays stable for the whole chat session.
 2. **Frontend** POSTs to `http://localhost:8000/chat/stream` with the message, conversation history, and `conversation_id`.
 3. **Backend**'s `supervisor` node (a structured-output Groq call) decides which specialist sub-agents the message needs — `weather_agent`, `news_agent`, `itinerary_agent`, any combination, or none.
-4. Every selected sub-agent runs **in parallel** in the same step. `weather_agent`/`news_agent` call the MCP server over HTTP and return factual findings; `itinerary_agent` calls `propose_itinerary_item`, which pauses the whole graph for human approval (see below) if a save is proposed.
+4. Every selected sub-agent runs **in parallel** in the same step. `weather_agent`/`news_agent` use tools that the backend loads from the MCP server over MCP when the graph is first built, and return factual findings; `itinerary_agent` calls `propose_itinerary_item`, which pauses the whole graph for human approval (see below) if a save is proposed.
 5. **MCP server** geocodes cities, calls OpenWeatherMap and NewsAPI, and returns clean JSON.
 6. Once every selected branch has finished (or the itinerary branch is paused awaiting approval), the **aggregator** node composes one final, persona-consistent reply from whatever findings are available.
 7. **Frontend** removes the status bubble and displays the reply — or, if the graph paused, renders an approval card instead.
@@ -113,8 +113,8 @@ The backend is no longer a single ReAct agent — it's a LangGraph `StateGraph` 
 
 | Service | Folder | Stack | Default port |
 |---------|--------|-------|--------------|
-| MCP Server | `mcp-server/` | Python, FastAPI, httpx | `8001` |
-| Backend | `backend/` | Python, FastAPI, LangChain, LangGraph, Groq, SQLite | `8000` |
+| MCP Server | `mcp-server/` | Python, MCP SDK (FastMCP), httpx | `8001` |
+| Backend | `backend/` | Python, FastAPI, LangChain, LangGraph, langchain-mcp-adapters, Groq, SQLite | `8000` |
 | Frontend | `frontend/` | Static HTML/CSS/JS | `3000` |
 | Broker | `docker-compose.yml` (`redpanda`) | Redpanda, single node, Kafka API | `9092` internal, `localhost:19092` |
 | Metrics | `services/metrics-java/` | Java 21, Spring Boot 3, spring-kafka, Maven | `8080` internal, `localhost:8081` |
@@ -231,7 +231,7 @@ cp backend/.env.example backend/.env
 cd mcp-server
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8001
+python mcp_app.py                    # MCP endpoint: http://127.0.0.1:8001/mcp
 
 # 4. Start backend (terminal 2) — must be Python 3.11
 cd backend
@@ -253,7 +253,7 @@ Verify the stack is healthy:
 
 - MCP server: [http://localhost:8001/health](http://localhost:8001/health)
 - Backend: [http://localhost:8000/health](http://localhost:8000/health)
-- API docs: [http://localhost:8001/docs](http://localhost:8001/docs) and [http://localhost:8000/docs](http://localhost:8000/docs)
+- Backend API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
 
 ---
 
@@ -309,8 +309,10 @@ cp mcp-server/.env.example mcp-server/.env
 |----------|----------|-------------|
 | `OPENWEATHERMAP_API_KEY` | Yes | Your OpenWeatherMap API key |
 | `NEWSAPI_KEY` | Yes | Your NewsAPI key |
-| `HOST` | No | Bind address (default: `0.0.0.0`) |
-| `PORT` | No | Server port (default: `8001`) |
+| `MCP_HOST` | No | Bind address (default: `127.0.0.1`; the compose file sets `0.0.0.0`) |
+| `MCP_PORT` | No | Server port (default: `8001`) |
+| `MCP_ALLOWED_HOSTS` | No | Comma-separated Host header allowlist for the MCP endpoint, DNS rebinding protection (default: `127.0.0.1:*,localhost:*,[::1]:*`; the compose file adds `mcp-server:*`) |
+| `MCP_ALLOWED_ORIGINS` | No | Comma-separated Origin allowlist (default: `http://127.0.0.1:*,http://localhost:*,http://[::1]:*`) |
 | `REQUEST_TIMEOUT_SECONDS` | No | Upstream API timeout (default: `10`) |
 
 Example:
@@ -318,8 +320,6 @@ Example:
 ```env
 OPENWEATHERMAP_API_KEY=your_openweathermap_key_here
 NEWSAPI_KEY=your_newsapi_key_here
-HOST=0.0.0.0
-PORT=8001
 REQUEST_TIMEOUT_SECONDS=10
 ```
 
@@ -333,7 +333,7 @@ cp backend/.env.example backend/.env
 |----------|----------|-------------|
 | `GROQ_API_KEY` | Yes | Your Groq API key |
 | `GROQ_MODEL` | No | Groq model ID (default: `openai/gpt-oss-120b`) — must support tool calling |
-| `MCP_SERVER_URL` | No | MCP server base URL (default: `http://localhost:8001`) |
+| `MCP_SERVER_URL` | No | MCP server base URL (default: `http://localhost:8001`); the backend adds `/mcp` |
 | `HOST` | No | Bind address (default: `0.0.0.0`) |
 | `PORT` | No | Server port (default: `8000`) |
 | `REQUEST_TIMEOUT_SECONDS` | No | MCP tool call timeout (default: `15`) |
@@ -370,18 +370,19 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env               # skip if already configured
-uvicorn main:app --reload --port 8001
+python mcp_app.py                    # MCP endpoint: http://127.0.0.1:8001/mcp
 ```
 
-MCP endpoints:
+MCP server endpoints (streamable HTTP):
 
-| Endpoint | Description |
-|----------|-------------|
+| Endpoint or tool | Description |
+|------------------|-------------|
 | `GET /health` | Health check |
-| `GET /weather/current?city=London` | Current weather |
-| `GET /weather/forecast?city=London&days=3` | Multi-day forecast (1–5 days) |
-| `GET /news/headlines?topic=technology` | Headlines by topic |
-| `GET /news/local?city=Berlin` | Local news by city |
+| `/mcp` | MCP endpoint; the backend and any MCP client list and call the tools here |
+| `current_weather` | Current weather for a city |
+| `weather_forecast` | Multi-day forecast for a city |
+| `news_headlines` | Headlines by topic |
+| `local_news` | Local news by city |
 
 ### Terminal 2 — Backend (start second)
 
@@ -441,6 +442,27 @@ backend/.venv/bin/python evals/eval_hitl.py
 backend/.venv/bin/python evals/report.py     # regenerates evals/results.json and evals/RESULTS.md
 ```
 
+## MCP integration
+
+`mcp-server` is a real MCP server. It uses the official Python SDK (FastMCP) and serves four tools over streamable HTTP at `/mcp`: `current_weather`, `weather_forecast`, `news_headlines` and `local_news`. They call OpenWeatherMap and NewsAPI through the same service code as before.
+
+The backend is an MCP client. It uses `langchain-mcp-adapters` to list the tools when the graph is first built and gives them to the weather and news sub-agents. If the MCP server cannot be reached at that point, the chat returns "The data tools are unavailable. Please try again in a moment." and the next request tries again.
+
+`propose_itinerary_item` stays a local tool. It writes to SQLite behind human approval and is not a data lookup (D-020).
+
+What was checked:
+
+- The tool list and the shape of each tool's output match the former REST routes (`evals/check_mcp_parity.py`, 8 of 8 checks).
+- The risk, human-approval and routing evals give the same results as the pre-change baseline (D-016).
+
+Limits:
+
+- `langchain-mcp-adapters` is pinned to 0.1.14 because 0.2.0 fails to import with the pinned `langchain-core` 0.3.86 (I-073). This version opens a new MCP session per tool call (I-069) and uses a deprecated streamable HTTP client from the SDK, which prints deprecation warnings (I-072, I-105).
+- `/mcp` has no authentication. The server is meant to stay on the internal network, and Compose does not publish its port (I-060, D-018).
+- Article text from NewsAPI reaches the model unchanged.
+- The parity check compares tool schemas and output shapes, not values. Live weather and news change over time.
+- The routing eval uses stub data tools, so it cannot detect a fault on the MCP path (D-016).
+
 ## Project Structure
 
 ```
@@ -448,21 +470,21 @@ atlas-ai-agent/
 ├── README.md
 ├── .gitignore
 ├── mcp-server/
-│   ├── main.py                 # FastAPI app entry point
+│   ├── mcp_app.py              # FastMCP server: four tools and /health
 │   ├── config.py               # Environment config
+│   ├── logging_config.py       # Logging setup
 │   ├── requirements.txt
 │   ├── .env.example
-│   ├── routers/
-│   │   ├── weather.py          # /weather/current, /weather/forecast
-│   │   └── news.py             # /news/headlines, /news/local
 │   └── services/
+│       ├── errors.py           # ServiceError type
 │       ├── openweather.py      # OpenWeatherMap client + geocoding
 │       └── newsapi.py          # NewsAPI client
 ├── backend/
 │   ├── main.py                 # FastAPI app: /chat, /chat/stream, /approve, /audit-log
 │   ├── agent.py                # Re-exports graph.py's compiled graph as get_agent()
 │   ├── graph.py                # LangGraph StateGraph: supervisor, sub-agents, aggregator
-│   ├── tools.py                # 5 tools; propose_itinerary_item calls interrupt()
+│   ├── tools.py                # propose_itinerary_item (local; calls interrupt())
+│   ├── mcp_tools.py            # Loads the four data tools from the MCP server (langchain-mcp-adapters)
 │   ├── db.py                   # SQLite helpers: itinerary_items, audit_log tables
 │   ├── risk.py                 # Deterministic (no LLM) itinerary risk assessment
 │   ├── prompts.py              # Atlas system prompt (used by the aggregator)
@@ -512,14 +534,24 @@ services:
   mcp-server:
     build: ./mcp-server
     env_file: ./mcp-server/.env
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_ALLOWED_HOSTS: "127.0.0.1:*,localhost:*,[::1]:*,mcp-server:*"
     expose:
       - "8001"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 10s
 
   backend:
     build: ./backend
@@ -557,7 +589,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["python", "mcp_app.py"]
 ```
 
 **`backend/Dockerfile`**
@@ -622,7 +654,7 @@ docker compose down
 | Problem | Likely cause | Fix |
 |---------|--------------|-----|
 | `GROQ_API_KEY is not set` | Missing backend `.env` | Copy `backend/.env.example` → `.env` and add your key |
-| `Could not reach the MCP server` | MCP server not running | Start `mcp-server` on port 8001 before the backend |
+| `The data tools are unavailable` | `mcp-server` is not running or not reachable (the backend log shows `agent_graph_unavailable`) | Start `mcp-server` on port 8001 before the backend; in Compose, check that `docker compose ps` shows it healthy |
 | OpenWeatherMap 401 | Key not activated yet | Wait up to 2 hours after signup |
 | NewsAPI rate limit | Free tier exceeded (100/day) | Wait until reset or upgrade plan |
 | Groq `tool_use_failed` | Model tool-call format issue | Ensure `GROQ_MODEL` is set to a model that supports tool calling (default: `openai/gpt-oss-120b`) |

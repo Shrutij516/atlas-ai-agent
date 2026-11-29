@@ -7,6 +7,7 @@ import aiosqlite
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import RunnableConfig
+from langchain_core.tools import BaseTool
 from langchain_groq import ChatGroq
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, StateGraph
@@ -16,14 +17,9 @@ from pydantic import BaseModel, Field
 
 from config import get_settings
 from db import DB_PATH
+from mcp_tools import load_mcp_tools
 from prompts import SYSTEM_PROMPT
-from tools import (
-    current_weather,
-    local_news,
-    news_headlines,
-    propose_itinerary_item,
-    weather_forecast,
-)
+from tools import propose_itinerary_item
 
 # Name given to the compiled graph so we can unambiguously pick its own
 # on_chain_end event out of the stream (see main.py). Sub-agents below are
@@ -32,9 +28,21 @@ from tools import (
 # "langgraph_node" in the event metadata, which only the root graph run lacks.
 GRAPH_NAME = "atlas_graph"
 
-WEATHER_TOOLS = [current_weather, weather_forecast]
-NEWS_TOOLS = [news_headlines, local_news]
+# Per-agent allowlists. The weather and news tools come from the MCP server
+# (see mcp_tools.py); the itinerary tool stays local because it pauses the
+# graph with interrupt() for human approval.
+WEATHER_TOOL_NAMES = ("current_weather", "weather_forecast")
+NEWS_TOOL_NAMES = ("news_headlines", "local_news")
 ITINERARY_TOOLS = [propose_itinerary_item]
+
+
+def _select_tools(mcp_tools: dict[str, BaseTool], names: tuple[str, ...], agent: str) -> list[BaseTool]:
+    selected = []
+    for name in names:
+        if name not in mcp_tools:
+            raise KeyError(f"The {agent} agent needs the MCP tool {name!r}, which was not loaded.")
+        selected.append(mcp_tools[name])
+    return selected
 
 
 class RouteDecision(BaseModel):
@@ -216,15 +224,27 @@ async def get_graph():
         if _compiled_graph is not None:
             return _compiled_graph
 
-        conn = await aiosqlite.connect(DB_PATH)
-        checkpointer = AsyncSqliteSaver(conn)
-        await checkpointer.setup()
+        # Load the tools first: if the MCP server is down this raises before
+        # anything is opened, the cache stays empty and the next call retries.
+        # main.py turns the error into an SSE error event.
+        mcp_tools = await load_mcp_tools()
 
-        _compiled_graph = _build_graph(checkpointer)
+        conn = await aiosqlite.connect(DB_PATH)
+        try:
+            checkpointer = AsyncSqliteSaver(conn)
+            await checkpointer.setup()
+            compiled = _build_graph(checkpointer, mcp_tools)
+        except BaseException:
+            # Close the connection so a retry does not leak it; the error
+            # itself is re-raised unchanged.
+            await conn.close()
+            raise
+
+        _compiled_graph = compiled
         return _compiled_graph
 
 
-def _build_graph(checkpointer: AsyncSqliteSaver):
+def _build_graph(checkpointer: AsyncSqliteSaver | None, mcp_tools: dict[str, BaseTool]):
     supervisor_llm = _build_llm().with_structured_output(RouteDecision)
     supervisor_prompt = ChatPromptTemplate.from_messages(
         [
@@ -234,8 +254,11 @@ def _build_graph(checkpointer: AsyncSqliteSaver):
     )
     supervisor_chain = supervisor_prompt | supervisor_llm
 
-    weather_sub_agent = _build_sub_agent(WEATHER_TOOLS, WEATHER_AGENT_PROMPT)
-    news_sub_agent = _build_sub_agent(NEWS_TOOLS, NEWS_AGENT_PROMPT)
+    weather_tools = _select_tools(mcp_tools, WEATHER_TOOL_NAMES, "weather")
+    news_tools = _select_tools(mcp_tools, NEWS_TOOL_NAMES, "news")
+
+    weather_sub_agent = _build_sub_agent(weather_tools, WEATHER_AGENT_PROMPT)
+    news_sub_agent = _build_sub_agent(news_tools, NEWS_AGENT_PROMPT)
     itinerary_sub_agent = _build_sub_agent(ITINERARY_TOOLS, ITINERARY_AGENT_PROMPT)
 
     aggregator_llm = _build_llm()
@@ -255,13 +278,14 @@ def _build_graph(checkpointer: AsyncSqliteSaver):
         route = list(dict.fromkeys(decision.route))
         return {"route": route, "sub_results": SUB_RESULTS_RESET}
 
-    def weather_agent_node(state: AgentState, config: RunnableConfig) -> dict:
-        result = weather_sub_agent.invoke({"messages": state["messages"]}, config)
+    # Async: the MCP tools have no sync path.
+    async def weather_agent_node(state: AgentState, config: RunnableConfig) -> dict:
+        result = await weather_sub_agent.ainvoke({"messages": state["messages"]}, config)
         text = _last_ai_text(result["messages"]) or "No weather information was returned."
         return {"sub_results": {"weather": text}}
 
-    def news_agent_node(state: AgentState, config: RunnableConfig) -> dict:
-        result = news_sub_agent.invoke({"messages": state["messages"]}, config)
+    async def news_agent_node(state: AgentState, config: RunnableConfig) -> dict:
+        result = await news_sub_agent.ainvoke({"messages": state["messages"]}, config)
         text = _last_ai_text(result["messages"]) or "No news information was returned."
         return {"sub_results": {"news": text}}
 

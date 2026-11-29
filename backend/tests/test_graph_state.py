@@ -1,9 +1,10 @@
 """Per-turn state tests for the multi-agent graph, with no Groq or MCP calls.
 
-The real graph (graph._build_graph), real sub-agents (create_react_agent), real
-tools, and main.py's real streaming functions run end to end; only the LLM and
-the MCP HTTP call are faked. A scripted FakeChatModel picks its behavior from
-the system prompt it is called with, so one class plays supervisor, the three
+The real graph (graph._build_graph), real sub-agents (create_react_agent), the
+real itinerary tool, and main.py's real streaming functions run end to end; only
+the LLM and the four MCP data tools (tests/fake_tools.py) are faked. A scripted
+FakeChatModel picks its behavior from the system prompt it is called with, so
+one class plays supervisor, the three
 specialists, and the aggregator. The checkpointer is the production
 AsyncSqliteSaver on a temp file, so state round-trips through real
 serialization.
@@ -33,6 +34,7 @@ import graph  # noqa: E402
 import main  # noqa: E402
 import tools  # noqa: E402
 from prompts import SYSTEM_PROMPT  # noqa: E402
+from fake_tools import fake_mcp_tools  # noqa: E402
 from schemas import ApproveRequest, ChatMessage, ChatRequest  # noqa: E402
 
 
@@ -115,7 +117,6 @@ async def harness(tmp_path, monkeypatch):
     db.init_db()
 
     monkeypatch.setattr(graph, "_build_llm", lambda: FakeChatModel(script=script))
-    monkeypatch.setattr(tools, "_call_mcp", lambda path, params: f"{path} data for {params}")
 
     real_assess = tools.assess_itinerary_risk
     real_insert = tools.insert_itinerary_item
@@ -139,7 +140,7 @@ async def harness(tmp_path, monkeypatch):
     conn = await aiosqlite.connect(db.DB_PATH)
     checkpointer = AsyncSqliteSaver(conn)
     await checkpointer.setup()
-    compiled = graph._build_graph(checkpointer)
+    compiled = graph._build_graph(checkpointer, fake_mcp_tools())
 
     async def get_agent():
         return compiled

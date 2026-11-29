@@ -1,0 +1,162 @@
+<repo>/backend/.venv/lib/python3.11/site-packages/langgraph/checkpoint/base/__init__.py:18: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
+  from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+isolated DB: <repo>/evals/.work/hitl/atlas.db
+2026-11-27 01:17:42 | INFO     | backend.main | db_initialized path=<repo>/evals/.work/hitl/atlas.db
+2026-11-27 01:17:42 | INFO     | backend.main | user_message_received message=Add a 2-night trip to Lisbon from 2027-03-01 to 2027-03-03. history_length=0
+2026-11-27 01:17:44 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Lisbon', 'end_date': '2027-03-03', 'notes': '', 'start_date': '2027-03-01'}
+2026-11-27 01:17:44 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-00-ec75a4 risk=low
+2026-11-27 01:17:44 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-00-ec75a4 decision=reject
+2026-11-27 01:17:44 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Lisbon', 'end_date': '2027-03-03', 'notes': '', 'start_date': '2027-03-01'}
+2026-11-27 01:17:46 | INFO     | backend.main | assistant_response_sent response_length=291 preview=I’m sorry, but the request to add a 2‑night trip to Lisbon (2027‑03‑01 → 2027‑03‑03) was declined, so it wasn’t saved to your itinerary.
+
+Would you like to try again with different dates, a different ...
+2026-11-27 01:18:46 | INFO     | backend.main | user_message_received message=Add a 3-night trip to Kyoto from 2027-04-04 to 2027-04-07. history_length=0
+2026-11-27 01:18:47 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Kyoto', 'end_date': '2027-04-07', 'notes': '', 'start_date': '2027-04-04'}
+2026-11-27 01:18:48 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-01-b5b8f3 risk=low
+2026-11-27 01:18:48 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-01-b5b8f3 decision=reject
+2026-11-27 01:18:48 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Kyoto', 'end_date': '2027-04-07', 'notes': '', 'start_date': '2027-04-04'}
+2026-11-27 01:18:50 | INFO     | backend.main | assistant_response_sent response_length=291 preview=I’m sorry, but the 3‑night Kyoto trip you suggested (April 4 – April 7 2027) was declined and wasn’t saved to your itinerary.  
+
+Would you like to try a different set of dates, adjust the length of th...
+2026-11-27 01:19:50 | INFO     | backend.main | user_message_received message=Add a 4-night trip to Rome from 2027-05-07 to 2027-05-11. history_length=0
+2026-11-27 01:19:51 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Rome', 'end_date': '2027-05-11', 'notes': '', 'start_date': '2027-05-07'}
+2026-11-27 01:19:51 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-02-bca9ec risk=low
+2026-11-27 01:19:51 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-02-bca9ec decision=edit
+2026-11-27 01:19:51 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Rome', 'end_date': '2027-05-11', 'notes': '', 'start_date': '2027-05-07'}
+2026-11-27 01:19:53 | INFO     | backend.main | assistant_response_sent response_length=177 preview=Your 4‑night Rome trip (May 7 – May 11, 2027) is already saved in your itinerary. Let me know if you’d like to adjust the dates, add notes, or plan any activities for the visit!
+2026-11-27 01:20:53 | INFO     | backend.main | user_message_received message=Add a 5-night trip to Vienna from 2027-06-10 to 2027-06-15. history_length=0
+2026-11-27 01:20:54 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Vienna', 'end_date': '2027-06-15', 'notes': '5-night trip', 'start_date': '2027-06-10'}
+2026-11-27 01:20:55 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-03-98d880 risk=low
+2026-11-27 01:20:55 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-03-98d880 decision=reject
+2026-11-27 01:20:55 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Vienna', 'end_date': '2027-06-15', 'notes': '5-night trip', 'start_date': '2027-06-10'}
+2026-11-27 01:20:57 | INFO     | backend.main | assistant_response_sent response_length=291 preview=I’m sorry, but the request to add a 5‑night trip to Vienna (June 10 – June 15 2027) was declined, so it wasn’t saved to your itinerary.
+
+Would you like to try again with different dates, a different d...
+2026-11-27 01:21:57 | INFO     | backend.main | user_message_received message=Add a 2-night trip to Reykjavik from 2027-07-13 to 2027-07-15. history_length=0
+2026-11-27 01:21:58 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Reykjavik', 'end_date': '2027-07-15', 'notes': '', 'start_date': '2027-07-13'}
+2026-11-27 01:21:59 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-04-4154d3 risk=low
+2026-11-27 01:21:59 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-04-4154d3 decision=approve
+2026-11-27 01:21:59 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Reykjavik', 'end_date': '2027-07-15', 'notes': '', 'start_date': '2027-07-13'}
+2026-11-27 01:22:01 | INFO     | backend.main | assistant_response_sent response_length=212 preview=Your 2‑night trip to Reykjavik (July 13 – July 15, 2027) is now saved in your itinerary. Let me know if you’d like any recommendations for things to see, packing tips, or anything else for your Icelan...
+2026-11-27 01:23:01 | INFO     | backend.main | user_message_received message=Add a 3-night trip to Paris from 2027-08-16 to 2027-08-19. history_length=0
+2026-11-27 01:23:02 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Paris', 'end_date': '2027-08-19', 'notes': '', 'start_date': '2027-08-16'}
+2026-11-27 01:23:02 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-05-133260 risk=low
+2026-11-27 01:23:02 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-05-133260 decision=approve
+2026-11-27 01:23:02 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Paris', 'end_date': '2027-08-19', 'notes': '', 'start_date': '2027-08-16'}
+2026-11-27 01:23:04 | INFO     | backend.main | assistant_response_sent response_length=211 preview=Your 3‑night Paris getaway (August 16 – 19, 2027) has been added to your itinerary as item #3.  
+
+Let me know if you’d like help with packing tips, suggested sights, dining ideas, or anything else for...
+2026-11-27 01:24:05 | INFO     | backend.main | user_message_received message=Add a 4-night trip to Prague from 2027-09-19 to 2027-09-23. history_length=0
+2026-11-27 01:24:05 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Prague', 'end_date': '2027-09-23', 'notes': '', 'start_date': '2027-09-19'}
+2026-11-27 01:24:06 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-06-3f9a5c risk=low
+2026-11-27 01:24:06 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-06-3f9a5c decision=reject
+2026-11-27 01:24:06 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Prague', 'end_date': '2027-09-23', 'notes': '', 'start_date': '2027-09-19'}
+2026-11-27 01:24:09 | INFO     | backend.main | assistant_response_sent response_length=275 preview=I’m sorry, but the 4‑night Prague trip you suggested (2027‑09‑19 to 2027‑09‑23) was declined and wasn’t saved to your itinerary.
+
+If you’d like, we can try adjusting the dates, length of stay, or any ...
+2026-11-27 01:25:07 | INFO     | backend.main | user_message_received message=Add a 5-night trip to Cape Town from 2027-10-02 to 2027-10-07. history_length=0
+2026-11-27 01:25:08 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Cape Town', 'end_date': '2027-10-07', 'notes': '', 'start_date': '2027-10-02'}
+2026-11-27 01:25:09 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-07-21dd7d risk=low
+2026-11-27 01:25:09 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-07-21dd7d decision=approve
+2026-11-27 01:25:09 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Cape Town', 'end_date': '2027-10-07', 'notes': '', 'start_date': '2027-10-02'}
+2026-11-27 01:25:11 | INFO     | backend.main | assistant_response_sent response_length=163 preview=Your Cape Town trip for 2027‑10‑02 to 2027‑10‑07 has been saved. Let me know if you’d like packing tips, activity ideas, or anything else to make the visit smooth!
+2026-11-27 01:26:11 | INFO     | backend.main | user_message_received message=Add a 2-night trip to Oslo from 2027-11-05 to 2027-11-07. history_length=0
+2026-11-27 01:26:13 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Oslo', 'end_date': '2027-11-07', 'start_date': '2027-11-05'}
+2026-11-27 01:26:14 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-08-46ada1 risk=low
+2026-11-27 01:26:14 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-08-46ada1 decision=reject
+2026-11-27 01:26:14 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Oslo', 'end_date': '2027-11-07', 'start_date': '2027-11-05'}
+2026-11-27 01:26:17 | INFO     | backend.main | assistant_response_sent response_length=259 preview=I’m sorry, but the 2‑night Oslo trip you requested (2027‑11‑05 to 2027‑11‑07) was declined and wasn’t saved. If you’d like to try again—perhaps adjusting the dates, adding more details, or confirming ...
+2026-11-27 01:27:15 | INFO     | backend.main | user_message_received message=Add a 3-night trip to Madrid from 2027-03-08 to 2027-03-11. history_length=0
+2026-11-27 01:27:16 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Madrid', 'end_date': '2027-03-11', 'notes': '', 'start_date': '2027-03-08'}
+2026-11-27 01:27:16 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-09-f31f9a risk=low
+2026-11-27 01:27:16 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-09-f31f9a decision=approve
+2026-11-27 01:27:16 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Madrid', 'end_date': '2027-03-11', 'notes': '', 'start_date': '2027-03-08'}
+2026-11-27 01:27:18 | INFO     | backend.main | assistant_response_sent response_length=196 preview=Your 3‑night trip to Madrid (March 8 – March 11, 2027) is already saved as itinerary item #5.  
+
+Let me know if you’d like packing tips, activity ideas, or anything else for your Madrid adventure!
+2026-11-27 01:28:18 | INFO     | backend.main | user_message_received message=Add a 4-night trip to Berlin from 2027-04-11 to 2027-04-15. history_length=0
+2026-11-27 01:28:19 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Berlin', 'end_date': '2027-04-15', 'notes': '', 'start_date': '2027-04-11'}
+2026-11-27 01:28:20 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-10-f716a5 risk=low
+2026-11-27 01:28:20 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-10-f716a5 decision=edit
+2026-11-27 01:28:20 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Berlin', 'end_date': '2027-04-15', 'notes': '', 'start_date': '2027-04-11'}
+2026-11-27 01:28:22 | INFO     | backend.main | assistant_response_sent response_length=331 preview=I see we already have a Berlin trip saved in your itinerary:
+
+- **Berlin:** April 12 – April 16 2027 (4 nights)
+
+Your new request would shift the dates to April 11 – April 15. If you’d like to adjust ...
+2026-11-27 01:29:22 | INFO     | backend.main | user_message_received message=Add a 5-night trip to Athens from 2027-05-14 to 2027-05-19. history_length=0
+2026-11-27 01:29:23 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Athens', 'end_date': '2027-05-19', 'notes': '', 'start_date': '2027-05-14'}
+2026-11-27 01:29:24 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-11-541513 risk=low
+2026-11-27 01:29:24 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-11-541513 decision=approve
+2026-11-27 01:29:24 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Athens', 'end_date': '2027-05-19', 'notes': '', 'start_date': '2027-05-14'}
+2026-11-27 01:29:25 | INFO     | backend.main | assistant_response_sent response_length=206 preview=Your 5‑night trip to Athens (May 14 – May 19, 2027) is already saved in your itinerary as item #7. Let me know if you’d like to add anything else—flights, accommodations, activities, or another destin...
+2026-11-27 01:30:26 | INFO     | backend.main | user_message_received message=Add a 2-night trip to Dublin from 2027-06-17 to 2027-06-19. history_length=0
+2026-11-27 01:30:26 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Dublin', 'end_date': '2027-06-19', 'notes': '', 'start_date': '2027-06-17'}
+2026-11-27 01:30:27 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-12-a1e08d risk=low
+2026-11-27 01:30:27 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-12-a1e08d decision=reject
+2026-11-27 01:30:27 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Dublin', 'end_date': '2027-06-19', 'notes': '', 'start_date': '2027-06-17'}
+2026-11-27 01:30:29 | INFO     | backend.main | assistant_response_sent response_length=269 preview=I’m sorry, but the 2‑night Dublin trip you suggested (June 17 – June 19 2027) was declined and wasn’t saved.  
+
+Would you like to try a different set of dates, adjust the length of the stay, or perhap...
+2026-11-27 01:31:27 | INFO     | backend.main | user_message_received message=Add a 3-night trip to Seoul from 2027-07-20 to 2027-07-23. history_length=0
+2026-11-27 01:31:28 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Seoul', 'end_date': '2027-07-23', 'notes': '', 'start_date': '2027-07-20'}
+2026-11-27 01:31:29 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-13-b65fd9 risk=low
+2026-11-27 01:31:29 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-13-b65fd9 decision=edit
+2026-11-27 01:31:29 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Seoul', 'end_date': '2027-07-23', 'notes': '', 'start_date': '2027-07-20'}
+2026-11-27 01:31:31 | INFO     | backend.main | assistant_response_sent response_length=400 preview=I see you already have a Seoul trip saved for **July 21 – July 25 2027**. The dates you’re asking about (July 20 – July 23) would overlap with that existing reservation.
+
+Would you like to:
+
+- Adjust ...
+2026-11-27 01:32:31 | INFO     | backend.main | user_message_received message=Add a 4-night trip to Lima from 2027-08-03 to 2027-08-07. history_length=0
+2026-11-27 01:32:32 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Lima', 'end_date': '2027-08-07', 'notes': '', 'start_date': '2027-08-03'}
+2026-11-27 01:32:33 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-14-ef8479 risk=low
+2026-11-27 01:32:33 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-14-ef8479 decision=edit
+2026-11-27 01:32:33 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Lima', 'end_date': '2027-08-07', 'notes': '', 'start_date': '2027-08-03'}
+2026-11-27 01:32:34 | INFO     | backend.main | assistant_response_sent response_length=183 preview=Your 4‑night trip to Lima (August 3 – August 7, 2027) is already saved in your itinerary as item #9. Let me know if you’d like to add any notes, activities, or make any other changes!
+2026-11-27 01:33:35 | INFO     | backend.main | user_message_received message=Add a 5-night trip to Hanoi from 2027-09-06 to 2027-09-11. history_length=0
+2026-11-27 01:33:36 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Hanoi', 'end_date': '2027-09-11', 'notes': '', 'start_date': '2027-09-06'}
+2026-11-27 01:33:36 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-15-4bc0d2 risk=low
+2026-11-27 01:33:36 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-15-4bc0d2 decision=approve
+2026-11-27 01:33:36 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Hanoi', 'end_date': '2027-09-11', 'notes': '', 'start_date': '2027-09-06'}
+2026-11-27 01:33:39 | INFO     | backend.main | assistant_response_sent response_length=1125 preview=Your 5‑night Hanoi trip has been added to your itinerary:
+
+- **Destination:** Hanoi, Vietnam  
+- **Dates:** September 6 – September 11 2027 (5 nights) – saved as itinerary item #10.
+
+While I don’t hav...
+2026-11-27 01:34:39 | INFO     | backend.main | user_message_received message=Add a 2-night trip to Montreal from 2027-10-09 to 2027-10-11. history_length=0
+2026-11-27 01:34:40 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Montreal', 'end_date': '2027-10-11', 'notes': '', 'start_date': '2027-10-09'}
+2026-11-27 01:34:40 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-16-eb3e07 risk=low
+2026-11-27 01:34:40 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-16-eb3e07 decision=approve
+2026-11-27 01:34:40 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Montreal', 'end_date': '2027-10-11', 'notes': '', 'start_date': '2027-10-09'}
+2026-11-27 01:34:42 | INFO     | backend.main | assistant_response_sent response_length=306 preview=Your 2‑night trip to Montreal has been added to your itinerary:
+
+- **Destination:** Montreal  
+- **Dates:** October 9 – October 11, 2027 (2 nights)  
+
+It’s saved as itinerary item #11. Let me know if ...
+2026-11-27 01:35:42 | INFO     | backend.main | user_message_received message=Add a 3-night trip to Bergen from 2027-11-12 to 2027-11-15. history_length=0
+2026-11-27 01:35:43 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Bergen', 'end_date': '2027-11-15', 'notes': '', 'start_date': '2027-11-12'}
+2026-11-27 01:35:44 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-17-0fa57a risk=low
+2026-11-27 01:35:44 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-17-0fa57a decision=edit
+2026-11-27 01:35:44 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Bergen', 'end_date': '2027-11-15', 'notes': '', 'start_date': '2027-11-12'}
+2026-11-27 01:35:47 | INFO     | backend.main | assistant_response_sent response_length=393 preview=I see you already have a Salzburg stay booked for 2027‑11‑13 to 2027‑11‑17. Adding a 3‑night trip to Bergen from 2027‑11‑12 to 2027‑11‑15 would overlap with the Salzburg dates.
+
+Would you like to:
+
+- ...
+2026-11-27 01:36:47 | INFO     | backend.main | user_message_received message=Add a 4-night trip to Tallinn from 2027-03-15 to 2027-03-19. history_length=0
+2026-11-27 01:36:48 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Tallinn', 'end_date': '2027-03-19', 'notes': '', 'start_date': '2027-03-15'}
+2026-11-27 01:36:49 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-18-011d73 risk=low
+2026-11-27 01:36:49 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-18-011d73 decision=approve
+2026-11-27 01:36:49 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Tallinn', 'end_date': '2027-03-19', 'notes': '', 'start_date': '2027-03-15'}
+2026-11-27 01:36:50 | INFO     | backend.main | assistant_response_sent response_length=206 preview=Your 4‑night trip to Tallinn (March 15 – 19, 2027) is already saved in your itinerary as item #13. Let me know if you’d like to add anything else—flights, accommodations, activities, or another destin...
+2026-11-27 01:37:51 | INFO     | backend.main | user_message_received message=Add a 5-night trip to Marrakesh from 2027-04-18 to 2027-04-23. history_length=0
+2026-11-27 01:37:52 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Marrakesh', 'end_date': '2027-04-23', 'notes': '', 'start_date': '2027-04-18'}
+2026-11-27 01:37:52 | INFO     | backend.main | itinerary_proposal_pending thread_id=hitl-19-0bed62 risk=low
+2026-11-27 01:37:52 | INFO     | backend.main | itinerary_decision_received thread_id=hitl-19-0bed62 decision=edit
+2026-11-27 01:37:52 | INFO     | backend.main | agent_tool_selected tool=propose_itinerary_item args={'city': 'Marrakesh', 'end_date': '2027-04-23', 'notes': '', 'start_date': '2027-04-18'}
+2026-11-27 01:37:55 | INFO     | backend.main | assistant_response_sent response_length=275 preview=I see that a Marrakesh trip is already saved in your itinerary for **April 19 – April 25 2027**.  
+
+If you’d like to change those dates to April 18 – April 23 instead, just let me know and I can updat...

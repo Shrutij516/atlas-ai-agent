@@ -51,7 +51,9 @@ def prepare(system: str):
             state["conn"] = await aiosqlite.connect(db_path)
             saver = AsyncSqliteSaver(state["conn"])
             await saver.setup()
-            state["g"] = graph._build_graph(saver)
+            from mcp_tools import load_mcp_tools  # noqa: PLC0415
+
+            state["g"] = graph._build_graph(saver, await load_mcp_tools())
 
         async def runner(query, tracker):
             cfg = {"configurable": {"thread_id": f"cmp-{time.time_ns()}"}, "callbacks": [tracker]}

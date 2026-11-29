@@ -1223,6 +1223,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: no pipe before an exit-status echo from now on, and read-only checks are written to the review file before edits or labelled as after.
 - Follow-up: none.
 
+### I-175: Observation: backend container exited with 137 on stop
+- What happened: in the 4z run the backend container exited with code 137 on docker compose stop while mcp-server exited with 0.
+- Impact: none seen; the cause was not investigated and it is unknown whether it predates the migration.
+- Resolution: none.
+- Follow-up: optional check with a longer stop timeout.
+
+### I-176: Observation: mcp-server container logs contain the OpenWeather key
+- What happened: the mcp-server container logs contain the OpenWeather request URL with the API key (2 lines in the 4z2 step 1a count, output only counted, never printed); in 4z every paste was filtered.
+- Impact: anyone with access to the container logs can read the key; it is unknown whether the REST version did the same.
+- Resolution: README limit line; the code fix (raise the log level of the HTTP client logger) is left for a separate commit.
+- Follow-up: fix and re-run the container check.
+
+### I-177: Reviewer gap: 4z request script cut SSE lines at 600 characters
+- What happened: the 4z request script printed at most 600 characters per SSE line, so the answer of request 1 is cut off in the review file.
+- Impact: none; the proof of the tool call is the mcp-server log lines.
+- Resolution: none needed.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -1304,7 +1322,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Decision: rewrite only origin/main..HEAD (61 commits) before the first push, with a tree filter that redacts home paths in those three files; do not rewrite main; redact the two public logs in a new commit; accept that the old public commit keeps the path text.
 - Alternatives: rewrite main with a force push (rejected: breaks anything that has main); leave everything as is (rejected: would publish the paths again).
 - Checks: backup branch `backup/pre-path-rewrite` created first; `git diff --stat backup/pre-path-rewrite HEAD` was empty after the rewrite; the rewritten range has 0 home-path lines, 0 key-shaped gsk_ matches and 0 hex key matches; the two public logs have 0 home-path lines after the redaction commit.
-- Consequences: hashes of commits in the rewritten range changed, so hashes cited earlier in this file refer to backup/pre-path-rewrite, a local-only branch that must not be pushed; the old commit stays public; no key was involved. The redaction commit f998b6a still shows the removed path lines in its diff; that is the same text already public in 6245446.
+- Consequences: hashes of commits in the rewritten range changed, so hashes cited earlier in this file refer to the pre-rewrite history, which was kept on a local-only backup branch until just before the first push and then deleted; the old commit stays public; no key was involved. The redaction commit f998b6a still shows the removed path lines in its diff; that is the same text already public in 6245446.
 
 ### D-020: propose_itinerary_item stays a local tool
 - Context: the four data tools moved to the MCP server. propose_itinerary_item writes to the backend's own SQLite database and pauses the graph for human approval through interrupt().

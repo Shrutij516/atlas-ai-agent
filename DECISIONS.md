@@ -1319,6 +1319,12 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: attach by hand from the Desktop copy with the file picker.
 - Follow-up: none.
 
+### I-191: Operator slip: DECISIONS.md did not reach the reviewer a fourth time
+- What happened: DECISIONS.md did not reach the reviewer with the 4z7 paste, a fourth time (same as I-182, I-185, I-190).
+- Impact: I-181 and I-188 to I-190 text unverified by the reviewer.
+- Resolution: attach by hand with the file picker.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

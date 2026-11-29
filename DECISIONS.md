@@ -901,7 +901,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 ### I-121: Observation: stale-headline claim in the 4j report was unproven
 - What happened: the 4j report said the headlines are the same stale 2023 items as in the baseline (I-031). The baseline SSE was not in the review file, so this was unproven.
 - Impact: an unchecked claim in the report.
-- Resolution: 4k step 3 was inconclusive (see I-123). Settled in 4l step 1 with per-name counts and both answers; outcome: Manchester United, Micah Parsons and Mikal Bridges appear in both answers, Portnoy, Vance and Kamala appear only in the post-MCP answer, and the other baseline headlines (cricket ball catch, Big Ten CFP, Tony Romo) appear only in the baseline answer; the step 1a grep counted "ten Hag" 0 in the post-MCP file although the printed post-MCP answer shows "Erik ten Hag". The 'ten Hag' count of 0 in the post file is caused by narrow no-break spaces: the raw post answer holds 'Erik\u202ften\u202fHag' (4j review file), so a grep with a normal space finds none. It does not explain the difference in which headlines the two answers list; that cause is not established.
+- Resolution: 4k step 3 was inconclusive (see I-123). Settled in 4l step 1 with per-name counts and both answers; outcome: Manchester United, Micah Parsons and Mikal Bridges appear in both answers, Portnoy, Vance and Kamala appear only in the post-MCP answer, and the other baseline headlines (cricket ball catch, Big Ten CFP, Tony Romo) appear only in the baseline answer; the step 1a grep counted "ten Hag" 0 in the post-MCP file although the printed post-MCP answer shows "Erik ten Hag". The 'ten Hag' count of 0 in the post file is caused by narrow no-break spaces: the raw post answer holds 'Erik\u202ften\u202fHag' (4j review file), so a grep with a normal space finds none. It does not explain the difference in which headlines the two answers list; that cause is not established. The 4m offline grep of evals/results/mcp_migration/baseline_rest_news_headlines_sports.json found none of portnoy, vance or kamala (grep exit 1). This shows only that the saved snapshot does not contain them; it does not show where the post answer got them.
 - Follow-up: none.
 
 ### I-122: Reviewer gap: ls -l printed the file owner
@@ -970,6 +970,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: both are printed in 4m step 1b.
 - Follow-up: none.
 
+### I-133: Reviewer mistake: 4m assumed one hitl case per line
+- What happened: the 4m prompt assumed the hitl jsonl holds one case per line; the file holds one summary line with a results list. The report said it adapted the loader.
+- Impact: the adapted script is not in the report, so the case order used by the pre and post comparison is unshown. The counts (14, 6 and 20 by check) fit the 8 approve, 6 edit and 6 reject cases.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-134: Reviewer mistake: no single routing label in the ledger
+- What happened: the 4m prompt asked for tokens "for label routing", but the ledger has one label per case (routing:<case>).
+- Impact: the report summed the 40 rows; checked by hand: the 40 per-case values sum to 17,445.
+- Resolution: recorded.
+- Follow-up: none.
+
+### I-135: Claude Code slip: condensed outputs in the 4m report
+- What happened: the 4m report condensed outputs it was asked to paste in full (each pytest run as one line) and said the server log had 3 lines with a home path; only the counts after redaction (0) are in the review file.
+- Impact: the report was not the raw output.
+- Resolution: the review file has the full pytest output.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change
@@ -1024,3 +1042,4 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Limit: the HITL scenarios use only the local itinerary tool, so they show the graph builds with MCP tools loaded and the approval flow works, but they do not call a data tool; the data tool path is covered by the 4j end to end run.
 - Files in `evals/results/mcp_migration/`: `hitl_post_mcp.jsonl`, `hitl_post_mcp_server.log`, `post_mcp_eval_risk.txt`, `post_token_ledger_delta.txt`.
 - eval_routing (`backend/.venv/bin/python evals/eval_routing.py --runs 1 --out routing_post_mcp`, stub data tools, no MCP server): records 40, ok 40 (predicted == expected and error null), model `openai/gpt-oss-120b`. By case id: w01 to w10 10/10, n01 to n10 10/10, i01 to i08 8/8, m01 to m07 7/7, c01 to c05 5/5. Predicted routes equal the baseline in all 40 cases (0 rows differ). Tokens: 40 rows labelled `routing:<case>`, 17,445 (baseline 17,439); delta header `303a304,343`. Files in `evals/results/mcp_migration/`: `routing_post_mcp.jsonl`, `post_routing_ledger_delta.txt`.
+- eval_routing uses stub data tools, so it checks supervisor routing only and cannot detect a fault on the MCP path.

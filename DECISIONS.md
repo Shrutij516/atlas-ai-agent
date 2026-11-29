@@ -1349,6 +1349,12 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: cut the owner column in future listings, same as I-120.
 - Follow-up: none.
 
+### I-196: Operator slip: DECISIONS.md missing from the 4z10 and 4z11 reports
+- What happened: DECISIONS.md did not reach the reviewer with the 4z10 and 4z11 reports either (same as I-182, I-185, I-190, I-191).
+- Impact: I-193 to I-195 text was not verified by the reviewer; checks relied on counts.
+- Resolution: none needed.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

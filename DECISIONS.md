@@ -1075,7 +1075,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 
 ### I-150: Reviewer gap: docker compose down removed the whole project
 - What happened: docker_check.sh ended with docker compose down, which removes every container of the compose project and the network, not only mcp-server. The 4r output shows the frontend, backend, metrics-java, redpanda and redpanda-init containers stopped and removed and the network atlas removed; no Volume lines appear, so named volumes were not removed.
-- Impact: why those containers existed is Claude Code's guess (restart: unless-stopped), not proven.
+- Impact: the earlier-run containers (frontend, backend, metrics-java, redpanda, redpanda-init) were stopped and removed; docker compose up -d recreates them. Why they existed is Claude Code's guess (restart: unless-stopped), not proven.
 - Resolution: later checks use docker compose stop mcp-server and docker compose rm -f mcp-server; docker compose up -d recreates the others.
 - Follow-up: none.
 
@@ -1087,7 +1087,7 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 
 ### I-152: Operator and reviewer: 4r review file attached with two flagged lines
 - What happened: the 4r review file had two key-pattern lines (110 and 256) that failed the exact-line check, so by the rule it should not have been attached; it was attached. Both lines are diff hunk headers ending in NEWSAPI_KEY= with no value after the =; verified in the file and in the cut output.
-- Impact: cause: the exact-line check only whitelisted the groq line.
+- Impact: none; no key was in the file. Cause: the exact-line check only whitelisted the groq line.
 - Resolution: from 4s the check also passes hunk header lines ending in NEWSAPI_KEY= or OPENWEATHERMAP_API_KEY=.
 - Follow-up: none.
 
@@ -1095,6 +1095,18 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - What happened: the image build installed unpinned dependencies at the latest versions (uvicorn 0.55.0, httpx 0.29.0, starlette 1.10.0, pydantic 2.14.4).
 - Impact: the versions in mcp-server/.venv, where parity ran, were not compared.
 - Resolution: recorded.
+- Follow-up: none.
+
+### I-154: Reviewer gap: 4s attach rule failed on placeholders again
+- What happened: the 4s attach rule failed on five lines again: two in I-152's own text and three README example placeholders that start with your_ and end with _here. Claude Code correctly did not attach the file; the reviewer checked the five lines and attached it.
+- Impact: none; no key was in the file. Cause: the exact-line check whitelists only the groq line and hunk headers.
+- Resolution: from 4t a placeholder line ending in _here also passes.
+- Follow-up: none.
+
+### I-155: Claude Code slip: partial 2b paste and combined counts in 4s
+- What happened: the 4s report pasted only part of the step 2b output ("the ranges that matter") and printed the two key-check counts on one line per number instead of the raw output of each command.
+- Impact: the report was not the raw output.
+- Resolution: the full outputs are in the 4s review file.
 - Follow-up: none.
 
 ## Decisions

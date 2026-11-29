@@ -2,7 +2,7 @@
 
 Atlas is a full-stack AI chat application that helps users plan trips, check live weather, stay on top of the news, and build a personal itinerary. Instead of guessing, Atlas **always fetches real data** before answering — then turns it into practical recommendations like what to pack, when to go out, or what's happening in a city. Any change to the user's saved itinerary pauses for human approval before it's written anywhere.
 
-This repo contains three services that work together: a data API (`mcp-server`), a LangGraph multi-agent backend powered by Groq (`backend`), and a browser chat UI (`frontend`). Optionally, the backend streams agent-step events through a Redpanda broker to a Java metrics service (`services/metrics-java`); see [Agent event streaming](#agent-event-streaming-and-the-metrics-service).
+This repo contains three services that work together: an MCP tool server (`mcp-server`), a LangGraph multi-agent backend powered by Groq (`backend`), and a browser chat UI (`frontend`). Optionally, the backend streams agent-step events through a Redpanda broker to a Java metrics service (`services/metrics-java`); see [Agent event streaming](#agent-event-streaming-and-the-metrics-service).
 
 ---
 
@@ -24,7 +24,7 @@ Behind the scenes, a supervisor routes each message to one or more specialist su
 |-------|------|
 | **Frontend** | Chat UI — sends messages, streams status updates, displays replies, and renders itinerary approval cards plus an audit log viewer |
 | **Backend** | Groq-powered LangGraph multi-agent graph (supervisor, specialist sub-agents, aggregator) with 5 tools; itinerary writes pause for human approval and are recorded in a SQLite audit trail |
-| **MCP Server** | REST API wrapping OpenWeatherMap and NewsAPI |
+| **MCP Server** | MCP server (official Python SDK, FastMCP, streamable HTTP) with four tools backed by OpenWeatherMap and NewsAPI |
 
 ### Agent tools
 
@@ -41,10 +41,10 @@ Behind the scenes, a supervisor routes each message to one or more specialist su
 ## Architecture
 
 ```
-┌──────────────────┐   POST /chat/stream (SSE)   ┌──────────────────┐   HTTP GET    ┌──────────────────┐
+┌──────────────────┐   POST /chat/stream (SSE)   ┌──────────────────┐   MCP (HTTP)  ┌──────────────────┐
 │                  │ ───────────────────────────► │                  │ ────────────► │                  │
 │     frontend     │                              │     backend      │               │    mcp-server    │
-│   (static HTML)  │ ◄─────────────────────────── │  (FastAPI +      │ ◄──────────── │    (FastAPI)     │
+│   (static HTML)  │ ◄─────────────────────────── │  (FastAPI +      │ ◄──────────── │    (FastMCP)     │
 │   port 3000      │   status/pending_approval/   │   LangGraph      │   JSON data   │    port 8001     │
 │                  │   done SSE events            │   multi-agent    │               │                  │
 └──────────────────┘                              │   graph + Groq)  │               └────────┬─────────┘
@@ -104,7 +104,7 @@ The backend is no longer a single ReAct agent — it's a LangGraph `StateGraph` 
 1. **User** sends a message in the browser (`frontend/index.html`), tagged with a `conversation_id` that stays stable for the whole chat session.
 2. **Frontend** POSTs to `http://localhost:8000/chat/stream` with the message, conversation history, and `conversation_id`.
 3. **Backend**'s `supervisor` node (a structured-output Groq call) decides which specialist sub-agents the message needs — `weather_agent`, `news_agent`, `itinerary_agent`, any combination, or none.
-4. Every selected sub-agent runs **in parallel** in the same step. `weather_agent`/`news_agent` call the MCP server over HTTP and return factual findings; `itinerary_agent` calls `propose_itinerary_item`, which pauses the whole graph for human approval (see below) if a save is proposed.
+4. Every selected sub-agent runs **in parallel** in the same step. `weather_agent`/`news_agent` use tools that the backend loads from the MCP server over MCP when the graph is first built, and return factual findings; `itinerary_agent` calls `propose_itinerary_item`, which pauses the whole graph for human approval (see below) if a save is proposed.
 5. **MCP server** geocodes cities, calls OpenWeatherMap and NewsAPI, and returns clean JSON.
 6. Once every selected branch has finished (or the itinerary branch is paused awaiting approval), the **aggregator** node composes one final, persona-consistent reply from whatever findings are available.
 7. **Frontend** removes the status bubble and displays the reply — or, if the graph paused, renders an approval card instead.
@@ -113,8 +113,8 @@ The backend is no longer a single ReAct agent — it's a LangGraph `StateGraph` 
 
 | Service | Folder | Stack | Default port |
 |---------|--------|-------|--------------|
-| MCP Server | `mcp-server/` | Python, FastAPI, httpx | `8001` |
-| Backend | `backend/` | Python, FastAPI, LangChain, LangGraph, Groq, SQLite | `8000` |
+| MCP Server | `mcp-server/` | Python, MCP SDK (FastMCP), httpx | `8001` |
+| Backend | `backend/` | Python, FastAPI, LangChain, LangGraph, langchain-mcp-adapters, Groq, SQLite | `8000` |
 | Frontend | `frontend/` | Static HTML/CSS/JS | `3000` |
 | Broker | `docker-compose.yml` (`redpanda`) | Redpanda, single node, Kafka API | `9092` internal, `localhost:19092` |
 | Metrics | `services/metrics-java/` | Java 21, Spring Boot 3, spring-kafka, Maven | `8080` internal, `localhost:8081` |

@@ -95,6 +95,44 @@ async def test_concurrent_calls_load_tools_once(loader) -> None:
     assert loader.calls == 1
 
 
+async def test_build_failure_closes_connection_and_next_call_succeeds(loader, monkeypatch) -> None:
+    opened = []
+    real_connect = graph.aiosqlite.connect
+
+    async def tracking_connect(*args, **kwargs):
+        conn = await real_connect(*args, **kwargs)
+        record = SimpleNamespace(conn=conn, closed=False)
+        real_close = conn.close
+
+        async def tracking_close():
+            record.closed = True
+            await real_close()
+
+        conn.close = tracking_close
+        opened.append(record)
+        return conn
+
+    def failing_build_graph(*args, **kwargs):
+        raise RuntimeError("build failed")
+
+    real_build_graph = graph._build_graph
+    monkeypatch.setattr(graph.aiosqlite, "connect", tracking_connect)
+    monkeypatch.setattr(graph, "_build_graph", failing_build_graph)
+
+    with pytest.raises(RuntimeError, match="build failed"):
+        await graph.get_graph()
+    assert graph._compiled_graph is None
+    assert len(opened) == 1
+    assert opened[0].closed is True
+
+    monkeypatch.setattr(graph, "_build_graph", real_build_graph)
+    compiled = await graph.get_graph()
+    assert compiled is not None
+    assert compiled.name == graph.GRAPH_NAME
+    assert len(opened) == 2
+    assert opened[1].closed is False
+
+
 def test_missing_mcp_tool_raises_key_error_naming_it() -> None:
     tools = fake_mcp_tools()
     del tools["local_news"]

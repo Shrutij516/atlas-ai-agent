@@ -1265,6 +1265,18 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: 4z4 reads the error handling and logging code.
 - Follow-up: record the 4z4 outcome.
 
+### I-182: Operator slip: DECISIONS.md not attached with the 4z4 paste
+- What happened: DECISIONS.md was not attached with the 4z4 paste.
+- Impact: the reviewer could not read I-179 to I-181 or check them against the files.
+- Resolution: attach it every time.
+- Follow-up: none.
+
+### I-183: Claude Code slip: narrative and unproven claims in the 4z4 report
+- What happened: the 4z4 report folded several command outputs into narrative, and the "18 insertions" and "em-dash count 0" claims came without raw command output.
+- Impact: those two claims are unproven by output.
+- Resolution: the 4z5 prompt asks for raw output per command.
+- Follow-up: re-check both with raw output in 4z5.
+
 ## Decisions
 
 ### D-014: Baseline before change

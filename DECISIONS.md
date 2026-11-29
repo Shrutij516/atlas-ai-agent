@@ -1331,11 +1331,23 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: run only the commands listed.
 - Follow-up: none.
 
-### I-193: Environment: untracked folder reviews:evidence appeared
-- What happened: an untracked folder named reviews:evidence appeared in the working tree between the I-192 commit and the status check, origin unknown.
-- Impact: none on the push; it is untracked and not in any commit.
-- Resolution: inspected by names and counts only in 4z10.
-- Follow-up: decide keep, move or delete after the result.
+### I-193: Environment: untracked folder with a colon in its name
+- What happened: a folder with a colon in its name, holding 36 copies of review files and DECISIONS.md, was created in the working tree at 17:31:58, before the push; origin unconfirmed (possibly the operator in Finder, where a slash is shown as a colon).
+- Impact: none on the push; untracked and not in any commit; 2 files in it contain a home path.
+- Resolution: moved out of the repo to the Desktop without a colon.
+- Follow-up: none.
+
+### I-194: Claude Code slip: wrong timeline for the folder
+- What happened: in 4z9 and 4z10 Claude Code said the folder appeared during 4z9 and was created after the push; its own stat output shows creation at 17:31:58, before the 4z9 prompt was issued.
+- Impact: wrong timeline in two reports.
+- Resolution: corrected in I-193.
+- Follow-up: none.
+
+### I-195: Reviewer mistake: 4z10 listing printed the owner column
+- What happened: the 4z10 listing command printed the owner column, so the local username appeared in the pasted output.
+- Impact: username visible in the review chat, not in the repo.
+- Resolution: cut the owner column in future listings, same as I-120.
+- Follow-up: none.
 
 ## Decisions
 

@@ -807,6 +807,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: recorded.
 - Follow-up: none.
 
+### I-106: Operator slip: the 4g review received the 4f files
+- What happened: the 4g review step received the 4f report and the 4f review file instead of the 4g files, and it was unclear whether prompt 4g had been pasted.
+- Impact: the review was delayed one round.
+- Resolution: resolved when the 4g files arrived (commits e2346db, 2786ef7, 97f7686).
+- Follow-up: none.
+
+### I-107: Claude Code slip: unrequested constant in main.py
+- What happened: backend/main.py got an unrequested module constant `AGENT_UNAVAILABLE_DETAIL` (4 lines), although the prompt said to change nothing else.
+- Impact: 4 extra lines in backend/main.py beyond the two try/except blocks.
+- Resolution: accepted, because it keeps the fixed text in one place.
+- Follow-up: none.
+
+### I-108: Reviewer gap: the 4g review did not cover the I-101 to I-105 text
+- What happened: the 4g review file diffed only backend/, so the text of I-101 to I-105 was not reviewed, only its stat.
+- Impact: the incident text went unreviewed for one round.
+- Resolution: the DECISIONS.md diff of e2346db is included in the 4h review file.
+- Follow-up: none.
+
 ## Decisions
 
 ### D-014: Baseline before change

@@ -1247,6 +1247,24 @@ Step 0 is a baseline only: no application code changed. Branched from `main` at 
 - Resolution: from 4z3 the last check also removes the key name followed by that regex text before counting.
 - Follow-up: none.
 
+### I-179: Operator slip: pasted 4z3 report started at step 6
+- What happened: the pasted 4z3 report started at step 6, so the outputs of steps 1 to 5 were not in it.
+- Impact: the diff and the container counts are proven by the review file; the py_compile exit is not proven by a paste.
+- Resolution: none needed, the rebuilt container ran the changed file.
+- Follow-up: none.
+
+### I-180: Environment: review-file script marks zero counts as failures
+- What happened: the review-file script appends a line saying the command failed with exit 1 after a count command that finds 0 matches, seen in 4z2 and 4z3.
+- Impact: none, the count is the result; the line can look like a failure.
+- Resolution: none needed.
+- Follow-up: none.
+
+### I-181: Reviewer gap: 4z3 container check covered a successful request only
+- What happened: the 4z3 container check covered a successful request only, and the HTTP client puts the request URL in some error messages.
+- Impact: unknown until the 4z4 read-only check.
+- Resolution: 4z4 reads the error handling and logging code.
+- Follow-up: record the 4z4 outcome.
+
 ## Decisions
 
 ### D-014: Baseline before change
